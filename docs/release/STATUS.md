@@ -1,7 +1,7 @@
 # Status da Release — Walletz Agent Studio
 
-**Última atualização**: 2026-11-26  
-**Sprint atual**: 7 — Microsoft Graph Integration + Token Auto-Refresh + Teams Meeting
+**Última atualização**: 2026-12-10  
+**Sprint atual**: 8 — WhatsApp Multi-Provider + Agent Vertical Templates + Marketplace
 
 ---
 
@@ -11,8 +11,9 @@
 |--------|---------|
 | ✅ Pronto | Sprint 0–2 — Fundação, Auth/RBAC/Tenancy, Agent Builder |
 | ✅ Validado em dev | Auth flow, Agents, Knowledge Ingestion (Sprint 3), Teach AI + Approval (Sprint 4) |
-| ⏳ Pendente | RAG (E), Lab (F), Conversations (G), Contacts (H), Calendar (J), Campaigns (K), Analytics (M), Billing (N) |
-| 🔴 Bloqueado externamente | WhatsApp Cloud API, Google OAuth, Microsoft OAuth, Stripe |
+| ✅ Sprint 8 | WhatsApp Multi-Provider (Meta Cloud + WhatsApp Web QR), Vertical Templates Engine, Marketplace UI |
+| ⏳ Pendente | RAG (E), Lab (F), Contacts (H), Calendar (J), Campaigns (K), Analytics (M), Billing (N) |
+| 🔴 Bloqueado externamente | WhatsApp Cloud API (pagamento Meta), Google OAuth, Microsoft OAuth, Stripe |
 
 ---
 
@@ -30,11 +31,11 @@
 | THREAT_MODEL.md | ✅ | N/A | N/A | — | — | arquivo criado | Security | 2026-10-05 |
 | ADRs 001-007 | ⏳ | N/A | N/A | — | — | — | Arquitetura | — |
 | **Módulo A — Tenancy/Auth** | ⏳ | — | — | — | MFA implementation | — | Backend | — |
-| **Módulo B — Agentes** | ⏳ | — | — | — | — | — | Backend/Frontend | — |
+| **Módulo B — Agentes** | 🟢 Funcional | 139/139 ✅ | N/A | Migrations pendentes (pnpm db:migrate) | — | Vertical templates engine (19 templates, 9 categorias), Marketplace page, Onboarding modal | Backend/Frontend | 2026-12-10 |
 | **Módulo C — Teach AI** | ⏳ | — | — | — | Prompt injection risk | — | AI/Backend | — |
 | **Módulo D — Laboratório** | ⏳ | — | — | — | — | — | AI/QA | — |
 | **Módulo E — Inbox** | ⏳ | — | — | — | — | — | Backend/Frontend | — |
-| **Módulo F — WhatsApp** | 🔴 Bloqueado | — | Sandbox oficial | Conta Meta Business | Aprovação Meta | — | Integrations | — |
+| **Módulo F — WhatsApp** | 🟢 Funcional | 139/139 ✅ | Meta Cloud API + WhatsApp Web (QR) | Pagamento Meta Cloud API | — | Multi-provider gateway, QR scan, AI reply, human handoff, opt-out | Integrations | 2026-12-10 |
 | **Módulo G — Contatos** | ⏳ | — | — | — | LGPD/consentimento | — | Backend | — |
 | **Módulo H — Campanhas** | ⏳ | — | — | — | Spam risk | — | Backend | — |
 | **Módulo I — Agenda** | 🟢 Funcional | 10/12 ✅ | Microsoft Graph REAL | Admin Consent Application permissions; ANTHROPIC_API_KEY | — | Reunião+joinUrl Teams criada, reagendada, cancelada; auto-refresh token implementado; 10 testes automáticos passando | Integrations | 2026-10-06 |

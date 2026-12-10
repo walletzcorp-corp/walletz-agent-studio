@@ -8,7 +8,7 @@ import { Button, Badge, Skeleton } from '@walletz/ui';
 import {
   Plus, Bot, Settings, Play, Pause, ChevronRight,
   Radar, PhoneIncoming, PhoneOutgoing, Filter, Briefcase,
-  RefreshCw, UserCheck, Calendar, Heart, Star,
+  RefreshCw, UserCheck, Calendar, Heart, Star, Sparkles,
 } from 'lucide-react';
 
 // ── Category config ───────────────────────────────────────────────────────────
@@ -148,12 +148,20 @@ export default function AgentsPage() {
             {loading ? '…' : `${agents.length} agentes • ${totalActive} ativos • ${totalTesting} em teste`}
           </p>
         </div>
-        <Link href="/agentes/novo">
-          <Button className="gap-2">
-            <Plus className="h-4 w-4" />
-            Novo Agente
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/agentes/marketplace">
+            <Button variant="outline" className="gap-2">
+              <Sparkles className="h-4 w-4" />
+              Marketplace
+            </Button>
+          </Link>
+          <Link href="/agentes/novo">
+            <Button className="gap-2">
+              <Plus className="h-4 w-4" />
+              Novo Agente
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {error && (
@@ -182,12 +190,20 @@ export default function AgentsPage() {
               Crie seu primeiro agente de IA em poucos minutos
             </p>
           </div>
-          <Link href="/agentes/novo">
-            <Button>
-              <Plus className="h-4 w-4" />
-              Criar meu primeiro agente
-            </Button>
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/agentes/marketplace">
+              <Button variant="outline" className="gap-2">
+                <Sparkles className="h-4 w-4" />
+                Ver templates
+              </Button>
+            </Link>
+            <Link href="/agentes/novo">
+              <Button className="gap-2">
+                <Plus className="h-4 w-4" />
+                Criar do zero
+              </Button>
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="space-y-10">
