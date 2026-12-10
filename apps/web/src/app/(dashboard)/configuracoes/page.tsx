@@ -6,9 +6,8 @@ import { useState } from 'react';
 import {
   Building2, Palette, Users, Bot, Smartphone, Calendar,
   Megaphone, Shield, CreditCard, Save,
-  ChevronRight, Plus, Trash2, Eye, EyeOff, Check,
-  AlertTriangle, ExternalLink, RefreshCw, Zap, Globe,
-  Mail, Clock, Key, UserCheck, Activity,
+  ChevronRight, Plus, Eye, EyeOff, Check,
+  RefreshCw, Globe,
 } from 'lucide-react';
 import { useAuth } from '../../../hooks/use-auth';
 import { TabUsuarios } from './usuarios-tab';

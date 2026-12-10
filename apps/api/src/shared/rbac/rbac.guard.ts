@@ -1,7 +1,8 @@
+﻿import {
+  CanActivate,
+  ExecutionContext} from '@nestjs/common';
 import {
   Injectable,
-  CanActivate,
-  ExecutionContext,
   ForbiddenException,
   Logger,
   UnauthorizedException,
@@ -14,9 +15,10 @@ import { PermissionsService } from './permissions.service';
 import { DRIZZLE_TOKEN, type DrizzleDB } from '../../database/database.module';
 import { memberships } from '../../database/schema/users';
 import { tenants } from '../../database/schema/tenants';
-import type { JwtPayload } from '../../modules/auth/auth.service';
+import { JwtPayload } from '../../modules/auth/auth.service';
 import { isFeatureEnabled, resolvePlan, type PlanFeatures } from '../plans/plan-catalog';
-import { featureBlockedError, limitExceededError, PlanLimitsService, tenantBlockedError } from '../plans/plan-limits.service';
+import { PlanLimitsService} from '../plans/plan-limits.service';
+import { featureBlockedError, limitExceededError, tenantBlockedError } from '../plans/plan-limits.service';
 import { PLAN_EXEMPT_KEY, REQUIRED_FEATURE_KEY } from '../plans/requires-feature.decorator';
 
 /**

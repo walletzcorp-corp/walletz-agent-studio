@@ -1,4 +1,4 @@
-import {
+﻿import {
   Controller, Get, Post, Delete, Param, Body, Query,
   UseGuards, HttpCode, UseInterceptors, UploadedFile,
 } from '@nestjs/common';
@@ -7,7 +7,8 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes, ApiBody } from '@nes
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../../shared/rbac/rbac.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { ContactsService, type ImportContactDto } from './contacts.service';
+import { ContactsService} from './contacts.service';
+import { type ImportContactDto } from './contacts.service';
 import { parse as parseCsvSync } from 'csv-parse/sync';
 import { Roles } from '../../shared/rbac/roles.decorator';
 

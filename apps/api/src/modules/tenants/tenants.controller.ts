@@ -1,4 +1,4 @@
-import {
+﻿import {
   Controller,
   Post,
   Get,
@@ -9,10 +9,8 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
-  Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { TenantsService } from './tenants.service';
 import { PlanLimitsService } from '../../shared/plans/plan-limits.service';
 import { PLAN_CATALOG, PLAN_SLUGS } from '../../shared/plans/plan-catalog';
@@ -24,9 +22,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../../shared/rbac/rbac.guard';
 import { Roles } from '../../shared/rbac/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { CurrentTenant } from './decorators/current-tenant.decorator';
-import type { JwtPayload } from '../auth/auth.service';
-import type { TenantContext } from './decorators/current-tenant.decorator';
+import { JwtPayload } from '../auth/auth.service';
 
 @ApiTags('tenants')
 @Controller('tenants')

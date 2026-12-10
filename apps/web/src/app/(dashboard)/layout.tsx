@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ACCOUNT_BLOCKED_EVENT } from '../../lib/api';
 import { planWhatsappUrl } from '../../lib/contact';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { Sidebar } from '../../components/sidebar';
 import { UserMenu } from '../../components/user-menu';
 import { Topbar } from '../../components/topbar'; // loaded

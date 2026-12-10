@@ -1,8 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+﻿import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
-import type { IWhatsAppProvider } from '../interfaces/whatsapp-provider.interface';
-import type { OutgoingChannelMessage, WhatsAppProviderType } from '../../types/provider.types';
+import { IWhatsAppProvider } from '../interfaces/whatsapp-provider.interface';
+import { OutgoingChannelMessage, WhatsAppProviderType } from '../../types/provider.types';
 
 export const META_GRAPH_URL = 'https://graph.facebook.com/v22.0';
 

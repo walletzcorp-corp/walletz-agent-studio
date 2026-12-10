@@ -1,12 +1,12 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+﻿import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { HttpException, Logger } from '@nestjs/common';
-import type { Job } from 'bullmq';
+import { Job } from 'bullmq';
 import { KnowledgeRepository } from './knowledge.repository';
 import { StorageService } from '../../shared/storage/storage.service';
 import { AuditService } from '../../shared/audit/audit.service';
 import { AiProvidersService } from '../ai-providers/ai-providers.service';
 import { ExtractionError, formatFromLegacyMime, parseKnowledgeFile } from './parsers/file-parser';
-import type { KnowledgeFormat } from './parsers/file-type';
+import { KnowledgeFormat } from './parsers/file-type';
 
 export const KNOWLEDGE_QUEUE = 'knowledge-processing';
 

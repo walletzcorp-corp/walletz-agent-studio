@@ -1,10 +1,10 @@
-import {
+﻿import {
   Controller, Get, Post, Patch, Delete,
   Param, Body, Query, Res, UseGuards,
   HttpCode, HttpStatus, BadRequestException, Logger,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
-import type { Response } from 'express';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader, ApiQuery } from '@nestjs/swagger';
+import { Response } from 'express';
 import { CalendarsService } from './calendars.service';
 import { CreateMeetingDto, RescheduleMeetingDto, CancelMeetingDto } from './dto/create-meeting.dto';
 import { UpdateAgentCalendarSettingsDto } from './dto/update-agent-settings.dto';
@@ -12,7 +12,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../../shared/rbac/rbac.guard';
 import { Roles } from '../../shared/rbac/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import type { JwtPayload } from '../auth/auth.service';
+import { JwtPayload } from '../auth/auth.service';
 import { PlanExempt, RequiresFeature } from '../../shared/plans/requires-feature.decorator';
 
 @ApiTags('calendars')
@@ -36,22 +36,20 @@ export class CalendarsController {
 
   @Delete('connections/:connectionId')
   @Roles('admin')
-  @ApiOperation({ summary: 'Desconectar calendário: apaga os tokens e revoga a autorização no provedor' })
-  @ApiOkResponse({
-    schema: { properties: { revocation: { type: 'string', enum: ['revoked', 'failed', 'shared_account', 'not_supported'] } } },
-  })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Desconectar calendário' })
   @PlanExempt()
-  disconnect(
+  async disconnect(
     @Param('tenantId') tenantId: string,
     @Param('connectionId') connectionId: string,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.svc.disconnect(tenantId, connectionId, user.sub);
+    await this.svc.disconnect(tenantId, connectionId, user.sub);
   }
 
   @Post('sync')
   @Roles('agent_operator')
-  @ApiOperation({ summary: 'Verificar agora se as agendas conectadas respondem' })
+  @ApiOperation({ summary: 'Disparar sincronização manual' })
   triggerSync(@Param('tenantId') tenantId: string) {
     return this.svc.triggerSync(tenantId);
   }

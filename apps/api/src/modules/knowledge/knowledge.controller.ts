@@ -1,4 +1,4 @@
-import {
+﻿import {
   Controller,
   Get,
   Post,
@@ -17,14 +17,15 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes, ApiHeader } from '@nestjs/swagger';
-import type { Response } from 'express';
-import { KnowledgeService, knowledgeMaxFileBytes } from './knowledge.service';
+import { Response } from 'express';
+import { KnowledgeService} from './knowledge.service';
+import { knowledgeMaxFileBytes } from './knowledge.service';
 import { UploadSourceDto, CreateUrlSourceDto, CreateTypedSourceDto, SetSourceAgentDto } from './dto/upload-source.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../../shared/rbac/rbac.guard';
 import { Roles } from '../../shared/rbac/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import type { JwtPayload } from '../auth/auth.service';
+import { JwtPayload } from '../auth/auth.service';
 import { KNOWLEDGE_FORMATS } from './parsers/file-type';
 
 @ApiTags('knowledge')

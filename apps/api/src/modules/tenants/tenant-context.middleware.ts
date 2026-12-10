@@ -1,5 +1,6 @@
-import { Injectable, NestMiddleware } from '@nestjs/common';
-import type { Request, Response, NextFunction } from 'express';
+﻿import { NestMiddleware } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { Request, Response, NextFunction } from 'express';
 import { TenantsService } from './tenants.service';
 
 declare module 'express' {

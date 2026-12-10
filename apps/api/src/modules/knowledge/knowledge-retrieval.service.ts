@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+﻿import { Injectable, Logger } from '@nestjs/common';
 import { AiProvidersService } from '../ai-providers/ai-providers.service';
-import { KnowledgeRepository, type RetrievedChunk } from './knowledge.repository';
+import { KnowledgeRepository} from './knowledge.repository';
+import { type RetrievedChunk } from './knowledge.repository';
 
 /**
  * Recuperação para o RAG do agente:

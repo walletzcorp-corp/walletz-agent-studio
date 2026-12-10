@@ -60,3 +60,11 @@ dump.rdb
 # Seed script generated reports
 apps/api/.radar-editais-report.html
 apps/api/.seed-report.json
+
+# Dev session artifacts
+*.err
+*-out.txt
+*.patch
+.local/
+apps/api/storage/
+UsersemmanAppDataLocalTempwalletz-deploy/

@@ -34,7 +34,7 @@ function controllerFiles(dir: string): string[] {
 function controllers(): Ctor[] {
   const root = path.resolve(__dirname, '../../../modules');
   return controllerFiles(root).flatMap((file) => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     const mod = require(file) as Record<string, unknown>;
     return Object.values(mod).filter(
       (v): v is Ctor => typeof v === 'function' && Reflect.getMetadata(PATH_METADATA, v) !== undefined,

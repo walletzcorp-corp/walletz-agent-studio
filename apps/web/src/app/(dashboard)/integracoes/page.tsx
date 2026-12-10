@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Search, Filter, CheckCircle2, XCircle, AlertTriangle,
-  Clock, Loader2, ChevronRight, ExternalLink, RefreshCw,
-  Smartphone, Calendar, Brain, Globe, Mail, Webhook,
-  CreditCard, Users, Zap, MoreHorizontal, ShieldCheck,
+  Search, CheckCircle2, XCircle, AlertTriangle,
+  Clock, Loader2, ChevronRight, ExternalLink,
+  Brain, Globe, Mail, Webhook,
+  CreditCard, Users, ShieldCheck,
   Activity, Plus, Monitor, Puzzle,
 } from 'lucide-react';
 import Link from 'next/link';

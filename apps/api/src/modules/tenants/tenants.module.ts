@@ -1,4 +1,5 @@
-import { Module, MiddlewareConsumer, RequestMethod } from '@nestjs/common';
+import type { MiddlewareConsumer} from '@nestjs/common';
+import { Module, RequestMethod } from '@nestjs/common';
 import { TenantsController } from './tenants.controller';
 import { TenantsService } from './tenants.service';
 import { TenantContextMiddleware } from './tenant-context.middleware';

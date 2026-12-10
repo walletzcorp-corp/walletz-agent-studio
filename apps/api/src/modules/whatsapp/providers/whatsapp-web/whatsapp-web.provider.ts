@@ -67,7 +67,7 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
     },
   ): Promise<void> {
     // Lazy-load Baileys to avoid import issues at startup
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     const { default: makeWASocket, DisconnectReason, useMultiFileAuthState } = require('@whiskeysockets/baileys') as {
       default: (opts: unknown) => BaileysSocket;
       DisconnectReason: Record<string, number>;
@@ -89,7 +89,7 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
     const socket = makeWASocket({
       auth: authState.state,
       printQRInTerminal: false,
-      logger: { level: 'silent', trace: () => {}, debug: () => {}, info: () => {}, warn: () => {}, error: () => {}, fatal: () => {} },
+      logger: { level: 'silent', trace: () => {}, debug: () => {}, info: () => {}, warn: () => {}, error: () => {}, fatal: () => {}, child: () => ({ level: 'silent', trace: () => {}, debug: () => {}, info: () => {}, warn: () => {}, error: () => {}, fatal: () => {}, child: () => ({}) }) },
       browser: ['Walletz Agent Studio', 'Chrome', '125.0.0'],
       markOnlineOnConnect: false,
       syncFullHistory: false,

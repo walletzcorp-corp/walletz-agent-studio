@@ -1,6 +1,6 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+﻿import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import type { Job } from 'bullmq';
+import { Job } from 'bullmq';
 import { WhatsappService } from './whatsapp.service';
 import { WHATSAPP_INBOUND_QUEUE, type WhatsappInboundJobData } from './whatsapp.queue';
 

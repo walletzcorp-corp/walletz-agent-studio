@@ -1,25 +1,27 @@
+﻿import {
+  OnApplicationBootstrap} from '@nestjs/common';
 import {
   BadRequestException,
   Inject,
   Injectable,
   Logger,
   NotFoundException,
-  OnApplicationBootstrap,
   PayloadTooLargeException,
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
-import type { Queue } from 'bullmq';
+import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { DRIZZLE_TOKEN, type DrizzleDB } from '../../database/database.module';
 import { agents } from '../../database/schema/agents';
-import type { KnowledgeSource } from '../../database/schema/knowledge';
+import { KnowledgeSource } from '../../database/schema/knowledge';
 import { createId } from '../../database/utils/id';
 import { AuditService } from '../../shared/audit/audit.service';
-import { StorageService, knowledgeStorageKey } from '../../shared/storage/storage.service';
+import { StorageService} from '../../shared/storage/storage.service';
+import { knowledgeStorageKey } from '../../shared/storage/storage.service';
 import { KnowledgeRepository } from './knowledge.repository';
 import { KNOWLEDGE_QUEUE, type KnowledgeJobData } from './knowledge.processor';
-import type { CreateTypedSourceDto, CreateUrlSourceDto, UploadSourceDto } from './dto/upload-source.dto';
+import { CreateTypedSourceDto, CreateUrlSourceDto, UploadSourceDto } from './dto/upload-source.dto';
 import { detectKnowledgeFormat, KNOWLEDGE_FORMATS, sanitizeFilename, type KnowledgeFormat } from './parsers/file-type';
 
 /** Limite técnico por arquivo (proteção, não limite comercial). KNOWLEDGE_MAX_FILE_SIZE_MB, padrão 50. */

@@ -64,9 +64,10 @@ function QrConnectForm({
   };
 
   const startSse = (accId: string) => {
-    // Get token from storage for SSE auth — appended as query param
+    // Get token from storage for SSE auth — appended as query param (EventSource cannot send headers)
     const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
-    const url = `/agent-studio/api/v1/tenants/${tenantId}/whatsapp/accounts/${accId}/qr${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+    const url = `${apiBase}/v1/tenants/${tenantId}/whatsapp/accounts/${accId}/qr${token ? `?token=${encodeURIComponent(token)}` : ''}`;
     const es = new EventSource(url);
     eventSourceRef.current = es;
 
@@ -181,7 +182,7 @@ function QrConnectForm({
 // ─── Provider Selector ───────────────────────────────────────────────────────
 
 function ProviderSelector({
-  tenantId, agents, providers, onMeta, onQr, onCancel,
+  tenantId: _tenantId, agents: _agents, providers, onMeta, onQr, onCancel,
 }: {
   tenantId: string;
   agents: Agent[];
@@ -403,8 +404,52 @@ function AccountCard({
   const [setup, setSetup] = useState<WebhookSetup | null>(null);
   const [rotating, setRotating] = useState(false);
   const [cred, setCred] = useState({ appId: '', accessToken: '', appSecret: '' });
+  const [showingQr, setShowingQr] = useState(false);
+  const [qrData, setQrData] = useState<string | null>(null);
+  const [qrStatus, setQrStatus] = useState<'waiting' | 'connected' | 'error'>('waiting');
+  const [qrError, setQrError] = useState<string | null>(null);
+  const qrEsRef = useRef<EventSource | null>(null);
   const status = STATUS[account.status];
   const isClient = account.credentialSource === 'client';
+  const isWebQr = account.provider === 'whatsapp_web';
+
+  const openQr = () => {
+    setShowingQr(true);
+    setQrData(null);
+    setQrStatus('waiting');
+    setQrError(null);
+    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+    const url = `${apiBase}/v1/tenants/${tenantId}/whatsapp/accounts/${account.id}/qr${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+    const es = new EventSource(url);
+    qrEsRef.current = es;
+    es.addEventListener('qr', (e) => {
+      const parsed = JSON.parse((e as MessageEvent<string>).data) as { data: string };
+      setQrData(parsed.data);
+      void renderQrCanvas(parsed.data, `qr-canvas-${account.id}`);
+    });
+    es.addEventListener('connected', () => {
+      setQrStatus('connected');
+      es.close();
+      setTimeout(() => { setShowingQr(false); onChanged(); }, 1500);
+    });
+    es.addEventListener('error', (e) => {
+      const parsed = JSON.parse((e as MessageEvent<string>).data) as { data: string };
+      setQrStatus('error');
+      setQrError(parsed.data);
+      es.close();
+    });
+  };
+
+  const renderQrCanvas = async (qrString: string, canvasId: string) => {
+    try {
+      const QRCode = (await import('qrcode')).default;
+      const canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
+      if (canvas) await QRCode.toCanvas(canvas, qrString, { width: 240, margin: 2 });
+    } catch { /* ignore */ }
+  };
+
+  useEffect(() => () => { qrEsRef.current?.close(); }, []);
 
   const run = async (fn: () => Promise<string | void>) => {
     setBusy(true);
@@ -457,6 +502,38 @@ function AccountCard({
 
       {setup && <WebhookInstructions setup={setup} />}
 
+      {/* Inline QR display for waiting_qr accounts */}
+      {showingQr && isWebQr && (
+        <div className="rounded-lg border border-primary/30 bg-surface-1 p-4 space-y-3">
+          {qrStatus === 'connected' ? (
+            <div className="flex items-center gap-2 text-sm text-neural-success font-medium">
+              <Check className="h-5 w-5" /> Conectado! Carregando…
+            </div>
+          ) : qrStatus === 'error' ? (
+            <div className="space-y-2">
+              <p className="text-xs text-neural-danger">{qrError}</p>
+              <button onClick={openQr} className="btn-ghost rounded-lg px-3 py-2 text-xs border border-border">Tentar novamente</button>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-3">
+              {qrData ? (
+                <canvas id={`qr-canvas-${account.id}`} className="rounded-lg border border-border" />
+              ) : (
+                <div className="flex h-[240px] w-[240px] items-center justify-center rounded-lg border border-border bg-surface-2">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              )}
+              <div className="text-center space-y-1">
+                <p className="text-xs font-medium text-foreground">1. Abra o WhatsApp no seu celular</p>
+                <p className="text-xs text-muted-foreground">2. Toque em <strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong></p>
+                <p className="text-xs text-muted-foreground">3. Escaneie o QR Code acima</p>
+              </div>
+              <button onClick={() => { qrEsRef.current?.close(); setShowingQr(false); }} className="btn-ghost rounded-lg px-3 py-2 text-xs border border-border">Fechar QR</button>
+            </div>
+          )}
+        </div>
+      )}
+
       {rotating && (
         <div className="rounded-lg border border-border bg-surface-1 p-3 space-y-2">
           <p className="text-xs text-muted-foreground">Informe o App ID e o que deseja trocar. A nova credencial é validada na Meta antes de substituir a atual.</p>
@@ -490,6 +567,15 @@ function AccountCard({
       {msg && <p className={`text-xs ${msg.ok ? 'text-neural-success' : 'text-neural-danger'}`}>{msg.text}</p>}
 
       <div className="flex flex-wrap gap-2">
+        {isWebQr && (account.status === 'waiting_qr' || account.status === 'disconnected') && (
+          <button
+            disabled={busy || showingQr}
+            onClick={openQr}
+            className="btn-ghost rounded-lg px-3 py-2 text-xs border border-border inline-flex items-center gap-1.5"
+          >
+            <QrCode className="h-3.5 w-3.5" /> {showingQr ? 'Aguardando QR…' : 'Mostrar QR Code'}
+          </button>
+        )}
         {isClient && (
           <button
             disabled={busy}
@@ -501,9 +587,11 @@ function AccountCard({
             <Webhook className="h-3.5 w-3.5" /> {setup ? 'Ocultar webhook' : 'Ver dados do webhook'}
           </button>
         )}
-        <button disabled={busy} onClick={() => setRotating(true)} className="btn-ghost rounded-lg px-3 py-2 text-xs border border-border inline-flex items-center gap-1.5">
-          <KeyRound className="h-3.5 w-3.5" /> {isClient ? 'Trocar token / App Secret' : 'Usar app da minha empresa'}
-        </button>
+        {!isWebQr && (
+          <button disabled={busy} onClick={() => setRotating(true)} className="btn-ghost rounded-lg px-3 py-2 text-xs border border-border inline-flex items-center gap-1.5">
+            <KeyRound className="h-3.5 w-3.5" /> {isClient ? 'Trocar token / App Secret' : 'Usar app da minha empresa'}
+          </button>
+        )}
         <button
           disabled={busy}
           onClick={async () => {

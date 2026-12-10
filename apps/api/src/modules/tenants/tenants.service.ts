@@ -1,17 +1,16 @@
-import {
+﻿import {
   Injectable,
   Inject,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
 import { eq, and, isNull, ne } from 'drizzle-orm';
-import { randomBytes } from 'crypto';
 import { DRIZZLE_TOKEN, type DrizzleDB } from '../../database/database.module';
-import { tenants, type Tenant, type NewTenant } from '../../database/schema/tenants';
+import { tenants, type Tenant } from '../../database/schema/tenants';
 import { memberships, users, type Membership } from '../../database/schema/users';
-import type { UpdateTenantSettingsDto } from './dto/update-settings.dto';
-import type { CreateTenantDto } from './dto/create-tenant.dto';
-import type { AddMemberDto, AssignableRole } from './dto/invite-member.dto';
+import { UpdateTenantSettingsDto } from './dto/update-settings.dto';
+import { CreateTenantDto } from './dto/create-tenant.dto';
+import { AddMemberDto, AssignableRole } from './dto/invite-member.dto';
 import * as bcrypt from 'bcryptjs';
 import { createId } from '../../database/utils/id';
 import { DEFAULT_PLAN } from '../../shared/plans/plan-catalog';

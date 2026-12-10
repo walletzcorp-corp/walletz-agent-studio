@@ -3,8 +3,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Bot, Plus, Search, ChevronRight, Star, Shield, Calendar,
-  ShoppingBag, Heart, Car, Utensils, GraduationCap, Hotel, Settings2,
+  Bot, Plus, Search, Star, Shield, Calendar,
+  ShoppingBag, Heart, Utensils, GraduationCap, Hotel, Settings2,
 } from 'lucide-react';
 import { useAuth } from '../../../../hooks/use-auth';
 import { agentsApi, type VerticalTemplate, type VerticalTemplateCategory } from '../../../../lib/agents-api';

@@ -1,3 +1,4 @@
+// dev: reload env 2026-12-10
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
@@ -103,7 +104,7 @@ async function bootstrap() {
   if (swaggerEnabled) logger.info(`Swagger (somente localhost): http://localhost:${port}/${SWAGGER_PATH}`);
 }
 
-bootstrap().catch((err) => {
-  console.error('Failed to start API:', err);
+bootstrap().catch((err: unknown) => {
+  createLogger('Bootstrap').error({ err }, 'Failed to start API');
   process.exit(1);
 });

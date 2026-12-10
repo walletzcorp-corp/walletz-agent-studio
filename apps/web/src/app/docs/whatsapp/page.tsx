@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Code, DocTitle, H2, H3, List, Note, P, Steps, Table, Toc } from '../_components';
+import { Code, DocTitle, H2, List, Note, P, Steps, Table, Toc } from '../_components';
 
 export const metadata: Metadata = { title: 'WhatsApp oficial (Meta)' };
 
