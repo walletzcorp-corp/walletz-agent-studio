@@ -1,7 +1,7 @@
 # Status da Release — Walletz Agent Studio
 
 **Última atualização**: 2026-12-10  
-**Sprint atual**: 8 — WhatsApp Multi-Provider + Agent Vertical Templates + Marketplace
+**Sprint atual**: 9 — Auditoria completa + Lab Persistence + QR UX + DI Fixes
 
 ---
 
@@ -12,7 +12,8 @@
 | ✅ Pronto | Sprint 0–2 — Fundação, Auth/RBAC/Tenancy, Agent Builder |
 | ✅ Validado em dev | Auth flow, Agents, Knowledge Ingestion (Sprint 3), Teach AI + Approval (Sprint 4) |
 | ✅ Sprint 8 | WhatsApp Multi-Provider (Meta Cloud + WhatsApp Web QR), Vertical Templates Engine, Marketplace UI |
-| ⏳ Pendente | RAG (E), Lab (F), Contacts (H), Calendar (J), Campaigns (K), Analytics (M), Billing (N) |
+| ✅ Sprint 9 | Lab persistence (DB), SIMULAÇÃO/INTEGRAÇÃO REAL indicator, NestJS DI import-type fix (97 files), Baileys logger.child fix, WhatsApp QR UX, ESLint flat configs |
+| ⏳ Pendente | RAG (E), Contacts (H), Calendar (J), Campaigns (K), Analytics (M), Billing (N), Agent duplicate |
 | 🔴 Bloqueado externamente | WhatsApp Cloud API (pagamento Meta), Google OAuth, Microsoft OAuth, Stripe |
 
 ---
@@ -33,7 +34,7 @@
 | **Módulo A — Tenancy/Auth** | ⏳ | — | — | — | MFA implementation | — | Backend | — |
 | **Módulo B — Agentes** | 🟢 Funcional | 139/139 ✅ | N/A | Migrations pendentes (pnpm db:migrate) | — | Vertical templates engine (19 templates, 9 categorias), Marketplace page, Onboarding modal | Backend/Frontend | 2026-12-10 |
 | **Módulo C — Teach AI** | ⏳ | — | — | — | Prompt injection risk | — | AI/Backend | — |
-| **Módulo D — Laboratório** | ⏳ | — | — | — | — | — | AI/QA | — |
+| **Módulo D — Laboratório** | 🟢 Funcional | 139/139 ✅ | N/A | — | — | Sessões persistidas em DB (lab_sessions), histórico sobrevive reload/logout/restart, badge SIMULAÇÃO/INTEGRAÇÃO REAL, sidebar de histórico | AI/QA | 2026-12-10 |
 | **Módulo E — Inbox** | ⏳ | — | — | — | — | — | Backend/Frontend | — |
 | **Módulo F — WhatsApp** | 🟢 Funcional | 139/139 ✅ | Meta Cloud API + WhatsApp Web (QR) | Pagamento Meta Cloud API | — | Multi-provider gateway, QR scan, AI reply, human handoff, opt-out | Integrations | 2026-12-10 |
 | **Módulo G — Contatos** | ⏳ | — | — | — | LGPD/consentimento | — | Backend | — |
