@@ -1,20 +1,29 @@
 import { api } from './api';
 
+export type WhatsAppProvider = 'meta_cloud' | 'whatsapp_web' | 'bsp';
+
 export interface WhatsappAccount {
   id: string;
   tenantId: string;
+  provider: WhatsAppProvider;
   displayName: string | null;
   phoneNumber: string | null;
-  phoneNumberId: string;
-  wabaId: string;
-  status: 'pending' | 'connected' | 'disconnected' | 'suspended' | 'error';
+  phoneNumberId: string | null;
+  wabaId: string | null;
+  status: 'pending' | 'connected' | 'disconnected' | 'suspended' | 'error' | 'waiting_qr' | 'reconnecting';
   qualityRating: string | null;
   lastSyncedAt: string | null;
   agentId: string | null;
-  /** client = app Meta do próprio cliente; embedded = app da Walletz (Embedded Signup). */
-  credentialSource: 'client' | 'embedded';
+  /** client = app Meta do próprio cliente; embedded = app da Walletz; web = QR Code */
+  credentialSource: 'client' | 'embedded' | 'web';
   hasAppSecret: boolean;
   createdAt: string;
+}
+
+export interface AvailableProviders {
+  meta_cloud: boolean;
+  whatsapp_web: boolean;
+  bsp: boolean;
 }
 
 export interface WebhookSetup {
@@ -76,6 +85,12 @@ export const whatsappApi = {
 
   getAccount: (tenantId: string, accountId: string) =>
     api.get<WhatsappAccount>(`/tenants/${tenantId}/whatsapp/accounts/${accountId}`),
+
+  getAvailableProviders: (tenantId: string) =>
+    api.get<AvailableProviders>(`/tenants/${tenantId}/whatsapp/providers`),
+
+  connectWhatsappWeb: (tenantId: string, body: { agentId?: string; displayName?: string }) =>
+    api.post<{ accountId: string }>(`/tenants/${tenantId}/whatsapp/web/connect`, body),
 
   embeddedSignup: (tenantId: string, payload: EmbeddedSignupPayload) =>
     api.post<WhatsappAccount>(`/tenants/${tenantId}/whatsapp/embedded-signup`, payload),

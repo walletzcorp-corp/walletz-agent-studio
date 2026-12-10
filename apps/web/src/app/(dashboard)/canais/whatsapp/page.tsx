@@ -1,13 +1,13 @@
-'use client';
+﻿'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  Smartphone, Plus, Loader2, Copy, Check, KeyRound, Trash2, ExternalLink, ShieldCheck, AlertTriangle, Lock, Webhook, Bot,
+  Smartphone, Plus, Loader2, Copy, Check, KeyRound, Trash2, ExternalLink, ShieldCheck, AlertTriangle, Lock, Webhook, Bot, QrCode, Zap, Building2,
 } from 'lucide-react';
 import { useAuth } from '../../../../hooks/use-auth';
 import { agentsApi, type Agent } from '../../../../lib/agents-api';
-import { whatsappApi, type WebhookSetup, type WhatsappAccount } from '../../../../lib/whatsapp-api';
+import { whatsappApi, type WebhookSetup, type WhatsappAccount, type AvailableProviders } from '../../../../lib/whatsapp-api';
 import { apiErrorMessage, plansApi, type TenantPlanSummary } from '../../../../lib/studio-api';
 import { WhatsappSendStatus } from '../../../../components/whatsapp-health';
 import { useConfirm } from '../../../../components/confirm-dialog';
@@ -19,8 +19,237 @@ const STATUS: Record<WhatsappAccount['status'], { label: string; className: stri
   pending: { label: 'Pendente', className: 'badge-warning' },
   disconnected: { label: 'Desconectado', className: 'bg-surface-2 text-muted-foreground border border-border' },
   suspended: { label: 'Suspenso', className: 'badge-danger' },
-  error: { label: 'Token expirado / erro', className: 'badge-danger' },
+  error: { label: 'Erro / Token expirado', className: 'badge-danger' },
+  waiting_qr: { label: 'Aguardando QR', className: 'badge-warning' },
+  reconnecting: { label: 'Reconectando…', className: 'badge-warning' },
 };
+
+// ─── QR Code Connect Form ────────────────────────────────────────────────────
+
+function QrConnectForm({
+  tenantId, agents, onDone, onCancel,
+}: {
+  tenantId: string;
+  agents: Agent[];
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const [agentId, setAgentId] = useState(agents.find((a) => a.status === 'published')?.id ?? '');
+  const [displayName, setDisplayName] = useState('');
+  const [step, setStep] = useState<'config' | 'qr'>('config');
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const [qrData, setQrData] = useState<string | null>(null);
+  const [status, setStatus] = useState<'idle' | 'waiting' | 'connected' | 'error'>('idle');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const eventSourceRef = useRef<EventSource | null>(null);
+
+  const startQr = async () => {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const { data } = await whatsappApi.connectWhatsappWeb(tenantId, {
+        ...(agentId ? { agentId } : {}),
+        ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
+      });
+      setAccountId(data.accountId);
+      setStep('qr');
+      setStatus('waiting');
+      startSse(data.accountId);
+    } catch (err) {
+      setErrorMsg(apiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startSse = (accId: string) => {
+    // Get token from storage for SSE auth — appended as query param
+    const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+    const url = `/agent-studio/api/v1/tenants/${tenantId}/whatsapp/accounts/${accId}/qr${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+    const es = new EventSource(url);
+    eventSourceRef.current = es;
+
+    es.addEventListener('qr', (e) => {
+      const parsed = JSON.parse((e as MessageEvent<string>).data) as { data: string };
+      setQrData(parsed.data);
+      setStatus('waiting');
+      void renderQr(parsed.data);
+    });
+
+    es.addEventListener('connected', () => {
+      setStatus('connected');
+      setQrData(null);
+      es.close();
+      setTimeout(() => { onDone(); }, 1500);
+    });
+
+    es.addEventListener('error', (e) => {
+      const parsed = JSON.parse((e as MessageEvent<string>).data) as { data: string };
+      setStatus('error');
+      setErrorMsg(parsed.data);
+      es.close();
+    });
+  };
+
+  const renderQr = async (qrString: string) => {
+    try {
+      const QRCode = (await import('qrcode')).default;
+      const canvas = document.getElementById('qr-canvas') as HTMLCanvasElement | null;
+      if (canvas) await QRCode.toCanvas(canvas, qrString, { width: 240, margin: 2 });
+    } catch { /* qrcode not available */ }
+  };
+
+  useEffect(() => () => { eventSourceRef.current?.close(); }, []);
+
+  if (step === 'config') {
+    return (
+      <div className="neural-card p-5 space-y-4 border-primary/30">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <QrCode className="h-4 w-4 text-[#25D366]" /> Conectar por QR Code
+          </h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Conexão experimental — escaneia o QR pelo WhatsApp → Aparelhos conectados.
+          </p>
+          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-neural-warning/10 border border-neural-warning/30 px-2.5 py-1 text-[11px] text-neural-warning font-medium">
+            <AlertTriangle className="h-3 w-3" /> Conexão experimental — não equivalente à API oficial
+          </div>
+        </div>
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground">Nome da conexão</label>
+            <input className={input} value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Ex.: WhatsApp Suporte" />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground flex items-center gap-1"><Bot className="h-3.5 w-3.5" /> Agente que responde</label>
+            <select className={input} value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+              <option value="">Primeiro agente publicado</option>
+              {agents.map((a) => <option key={a.id} value={a.id}>{a.name}{a.status !== 'published' ? ' (não publicado)' : ''}</option>)}
+            </select>
+          </div>
+        </div>
+        {errorMsg && <p className="text-xs text-neural-danger">{errorMsg}</p>}
+        <div className="flex gap-2">
+          <button disabled={busy} onClick={startQr} className="btn-primary rounded-lg px-4 py-2.5 text-sm inline-flex items-center gap-2">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />} Gerar QR Code
+          </button>
+          <button onClick={onCancel} className="btn-ghost rounded-lg px-4 py-2.5 text-sm border border-border">Cancelar</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="neural-card p-5 space-y-4 border-primary/30">
+      <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+        <QrCode className="h-4 w-4 text-[#25D366]" /> Escaneie o QR Code
+      </h3>
+      {status === 'connected' ? (
+        <div className="flex items-center gap-2 text-sm text-neural-success font-medium">
+          <Check className="h-5 w-5" /> Conectado! Carregando…
+        </div>
+      ) : status === 'error' ? (
+        <div className="space-y-2">
+          <p className="text-xs text-neural-danger">{errorMsg}</p>
+          <button onClick={() => { setStep('config'); setStatus('idle'); }} className="btn-ghost rounded-lg px-3 py-2 text-xs border border-border">Tentar novamente</button>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-col items-center gap-3">
+            {qrData ? (
+              <canvas id="qr-canvas" className="rounded-lg border border-border" />
+            ) : (
+              <div className="flex h-[240px] w-[240px] items-center justify-center rounded-lg border border-border bg-surface-1">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            )}
+            <div className="text-center space-y-1">
+              <p className="text-xs font-medium text-foreground">1. Abra o WhatsApp no seu celular</p>
+              <p className="text-xs text-muted-foreground">2. Toque em <strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong></p>
+              <p className="text-xs text-muted-foreground">3. Escaneie o QR Code acima</p>
+            </div>
+          </div>
+          <p className="text-[11px] text-muted-foreground">ID da sessão: <code>{accountId}</code></p>
+        </>
+      )}
+      <button onClick={onCancel} className="btn-ghost rounded-lg px-4 py-2 text-xs border border-border">Cancelar</button>
+    </div>
+  );
+}
+
+// ─── Provider Selector ───────────────────────────────────────────────────────
+
+function ProviderSelector({
+  tenantId, agents, providers, onMeta, onQr, onCancel,
+}: {
+  tenantId: string;
+  agents: Agent[];
+  providers: AvailableProviders;
+  onMeta: () => void;
+  onQr: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="neural-card p-5 space-y-4 border-primary/30">
+      <div>
+        <h3 className="text-sm font-semibold text-foreground">Como deseja conectar o WhatsApp?</h3>
+        <p className="text-xs text-muted-foreground mt-1">Escolha o método de integração.</p>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {providers.meta_cloud && (
+          <button
+            onClick={onMeta}
+            className="rounded-xl border border-border bg-surface-1 p-4 text-left hover:border-primary/50 hover:bg-surface-2 transition-colors"
+          >
+            <div className="flex items-center gap-3 mb-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1877F2]/10">
+                <Building2 className="h-5 w-5 text-[#1877F2]" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-foreground">Meta Oficial</p>
+                <p className="text-[11px] text-neural-success font-medium">Recomendado</p>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">API oficial do WhatsApp Cloud. Requer conta Business na Meta. Cobrado pela Meta.</p>
+          </button>
+        )}
+        {providers.whatsapp_web && (
+          <button
+            onClick={onQr}
+            className="rounded-xl border border-border bg-surface-1 p-4 text-left hover:border-primary/50 hover:bg-surface-2 transition-colors"
+          >
+            <div className="flex items-center gap-3 mb-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#25D366]/10">
+                <QrCode className="h-5 w-5 text-[#25D366]" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-foreground">QR Code</p>
+                <p className="text-[11px] text-neural-warning font-medium">Experimental</p>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">Conecta via WhatsApp Web. Sem conta Business. Uso em ambiente controlado.</p>
+          </button>
+        )}
+        {providers.bsp && (
+          <button disabled className="rounded-xl border border-border bg-surface-1 p-4 text-left opacity-50 cursor-not-allowed">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-2">
+                <Zap className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-foreground">Provedor Parceiro (BSP)</p>
+                <p className="text-[11px] text-muted-foreground font-medium">Em breve</p>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">Infobip, 360dialog, Twilio e outros BSPs.</p>
+          </button>
+        )}
+      </div>
+      <button onClick={onCancel} className="btn-ghost rounded-lg px-4 py-2 text-xs border border-border">Cancelar</button>
+    </div>
+  );
+}
 
 function CopyField({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
@@ -47,7 +276,7 @@ function WebhookInstructions({ setup }: { setup: WebhookSetup }) {
       <ol className="list-decimal pl-4 space-y-1 text-xs text-muted-foreground">
         <li>No <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener noreferrer" className="text-neural-blue hover:underline">painel de apps da Meta</a>, abra o seu app → <strong>WhatsApp → Configuração</strong>.</li>
         <li>Em <strong>Webhook</strong>, clique em Editar e cole a URL de retorno e o token de verificação abaixo.</li>
-        <li>Clique em <strong>Verificar e salvar</strong> e, em “Campos do webhook”, assine <code>messages</code>.</li>
+        <li>Clique em <strong>Verificar e salvar</strong> e, em "Campos do webhook", assine <code>messages</code>.</li>
       </ol>
       <CopyField label="URL de retorno (Callback URL)" value={setup.callbackUrl} />
       <CopyField label="Token de verificação (Verify token)" value={setup.verifyToken} />
@@ -295,9 +524,10 @@ export default function WhatsappPage() {
   const [accounts, setAccounts] = useState<WhatsappAccount[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [plan, setPlan] = useState<TenantPlanSummary | null>(null);
+  const [providers, setProviders] = useState<AvailableProviders>({ meta_cloud: true, whatsapp_web: false, bsp: false });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [connecting, setConnecting] = useState(false);
+  const [connectStep, setConnectStep] = useState<'none' | 'pick-provider' | 'meta' | 'qr'>('none');
   const [justConnected, setJustConnected] = useState<{ setup: WebhookSetup; note: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -306,7 +536,14 @@ export default function WhatsappPage() {
       const [p, a] = await Promise.all([plansApi.summary(tenantId), agentsApi.list(tenantId)]);
       setPlan(p.data);
       setAgents(a.data.filter((x) => x.status !== 'archived'));
-      if (p.data.enabledFeatures.whatsapp) setAccounts((await whatsappApi.listAccounts(tenantId)).data);
+      if (p.data.enabledFeatures.whatsapp) {
+        const [accs, prov] = await Promise.all([
+          whatsappApi.listAccounts(tenantId),
+          whatsappApi.getAvailableProviders(tenantId).catch(() => ({ data: { meta_cloud: true, whatsapp_web: false, bsp: false } })),
+        ]);
+        setAccounts(accs.data);
+        setProviders(prov.data);
+      }
     } catch (err) {
       setError(apiErrorMessage(err, 'Não foi possível carregar o WhatsApp.'));
     } finally {
@@ -319,17 +556,24 @@ export default function WhatsappPage() {
   const enabled = plan?.enabledFeatures.whatsapp ?? false;
   const limit = plan?.plan.limits.whatsappNumbers ?? 0;
   const embeddedAvailable = Boolean(process.env.NEXT_PUBLIC_META_APP_ID) && !process.env.NEXT_PUBLIC_META_APP_ID?.startsWith('AGUARDANDO');
+  const canAddMore = enabled && connectStep === 'none' && accounts.length < limit;
 
   return (
     <div className="page-container space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-display font-semibold text-foreground">WhatsApp</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">Conecte o número oficial da sua empresa (API do WhatsApp da Meta) e escolha o agente que responde. <Link href="/docs/whatsapp" target="_blank" className="text-neural-blue hover:underline">Guia passo a passo</Link></p>
+          <p className="mt-0.5 text-sm text-muted-foreground">Conecte o WhatsApp da sua empresa e escolha o agente que responde. <Link href="/docs/whatsapp" target="_blank" className="text-neural-blue hover:underline">Guia passo a passo</Link></p>
         </div>
-        {enabled && !connecting && accounts.length < limit && (
-          <button onClick={() => { setConnecting(true); setJustConnected(null); }} className="btn-primary rounded-lg px-4 py-2.5 text-sm inline-flex items-center gap-2">
-            <Plus className="h-4 w-4" /> Conectar número
+        {canAddMore && (
+          <button
+            onClick={() => {
+              setJustConnected(null);
+              setConnectStep(providers.whatsapp_web ? 'pick-provider' : 'meta');
+            }}
+            className="btn-primary rounded-lg px-4 py-2.5 text-sm inline-flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" /> Adicionar conexão
           </button>
         )}
         {enabled && !connecting && limit > 0 && accounts.length >= limit && (
@@ -346,13 +590,13 @@ export default function WhatsappPage() {
       ) : !enabled ? (
         <div className="neural-card p-8 text-center space-y-2">
           <Lock className="h-7 w-7 text-muted-foreground mx-auto" />
-          <p className="text-sm font-semibold text-foreground">WhatsApp oficial não está no plano {plan?.plan.name}</p>
+          <p className="text-sm font-semibold text-foreground">WhatsApp não está no plano {plan?.plan.name}</p>
           <p className="text-xs text-muted-foreground">Disponível a partir do Pro (1 número). <Link href="/billing" className="text-neural-blue hover:underline">Ver planos</Link></p>
         </div>
       ) : (
         <>
           <p className="text-xs text-muted-foreground">
-            Números: {accounts.length} de {limit} no plano {plan?.plan.name}. Mensagens, templates e aprovações seguem as regras e tarifas da Meta, cobradas na sua conta.
+            Conexões: {accounts.length} de {limit} no plano {plan?.plan.name}.
           </p>
 
           {justConnected && (
@@ -364,20 +608,43 @@ export default function WhatsappPage() {
             </div>
           )}
 
-          {connecting && tenantId && (
-            <ConnectForm
+          {/* Provider selector */}
+          {connectStep === 'pick-provider' && tenantId && (
+            <ProviderSelector
               tenantId={tenantId}
               agents={agents}
-              onCancel={() => setConnecting(false)}
-              onDone={(setup, note) => { setConnecting(false); setJustConnected({ setup, note }); void load(); }}
+              providers={providers}
+              onMeta={() => setConnectStep('meta')}
+              onQr={() => setConnectStep('qr')}
+              onCancel={() => setConnectStep('none')}
             />
           )}
 
-          {accounts.length === 0 && !connecting && (
+          {/* Meta Cloud form */}
+          {connectStep === 'meta' && tenantId && (
+            <ConnectForm
+              tenantId={tenantId}
+              agents={agents}
+              onCancel={() => setConnectStep('none')}
+              onDone={(setup, note) => { setConnectStep('none'); setJustConnected({ setup, note }); void load(); }}
+            />
+          )}
+
+          {/* QR Code form */}
+          {connectStep === 'qr' && tenantId && (
+            <QrConnectForm
+              tenantId={tenantId}
+              agents={agents}
+              onDone={() => { setConnectStep('none'); void load(); }}
+              onCancel={() => setConnectStep('none')}
+            />
+          )}
+
+          {accounts.length === 0 && connectStep === 'none' && (
             <div className="neural-card p-8 text-center space-y-2">
               <Smartphone className="h-7 w-7 text-[#25D366] mx-auto" />
-              <p className="text-sm font-semibold text-foreground">Nenhum número conectado</p>
-              <p className="text-xs text-muted-foreground">Clique em “Conectar número” e informe as credenciais do app Meta da sua empresa.</p>
+              <p className="text-sm font-semibold text-foreground">Nenhuma conexão configurada</p>
+              <p className="text-xs text-muted-foreground">Clique em "Adicionar conexão" para conectar via Meta Oficial ou QR Code.</p>
             </div>
           )}
 
@@ -393,7 +660,7 @@ export default function WhatsappPage() {
 
           {embeddedAvailable && (
             <p className="text-xs text-muted-foreground">
-              Prefere não criar um app na Meta? <Link href="/canais/whatsapp/embedded" className="text-neural-blue hover:underline inline-flex items-center gap-1">Conectar pelo app da Walletz (Embedded Signup) <ExternalLink className="h-3 w-3" /></Link>
+              Prefere usar o app da Walletz? <Link href="/canais/whatsapp/embedded" className="text-neural-blue hover:underline inline-flex items-center gap-1">Conectar via Embedded Signup <ExternalLink className="h-3 w-3" /></Link>
             </p>
           )}
         </>

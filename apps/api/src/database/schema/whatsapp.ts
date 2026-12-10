@@ -20,6 +20,8 @@ export const waAccountStatusEnum = pgEnum('wa_account_status', [
   'disconnected',
   'suspended',
   'error',
+  'waiting_qr',
+  'reconnecting',
 ]);
 
 export const waMessageStatusEnum = pgEnum('wa_message_status', [
@@ -39,13 +41,20 @@ export const whatsappAccounts = pgTable(
     tenantId: text('tenant_id')
       .notNull()
       .references(() => tenants.id),
+    /** Provider: meta_cloud | whatsapp_web | bsp */
+    provider: text('provider').notNull().default('meta_cloud'),
     displayName: text('display_name'),
     phoneNumber: text('phone_number'),
-    phoneNumberId: text('phone_number_id').notNull(),
-    wabaId: text('waba_id').notNull(),
-    accessToken: text('access_token').notNull(),
+    /** Meta Cloud only */
+    phoneNumberId: text('phone_number_id'),
+    /** Meta Cloud only */
+    wabaId: text('waba_id'),
+    /** Meta Cloud: encrypted System User token. WA Web: not used. */
+    accessToken: text('access_token'),
+    /** Meta Cloud only */
     appSecret: text('app_secret'),
-    verifyToken: text('verify_token').notNull(),
+    /** Meta Cloud only — webhook verify token */
+    verifyToken: text('verify_token'),
     webhookUrl: text('webhook_url'),
     status: waAccountStatusEnum('status').notNull().default('pending'),
     qualityRating: text('quality_rating'),
@@ -54,8 +63,10 @@ export const whatsappAccounts = pgTable(
     connectedByUserId: text('connected_by_user_id').references(() => users.id),
     /** Agente que responde neste número. null = primeiro agente publicado do tenant. */
     agentId: text('agent_id').references(() => agents.id),
-    /** Origem das credenciais: app Meta da Walletz (embedded signup) ou app do próprio cliente. */
+    /** Meta Cloud: 'client' | 'embedded'. WA Web: 'web'. */
     credentialSource: text('credential_source').notNull().default('embedded'),
+    /** WA Web only: AES-256-GCM encrypted Baileys auth state JSON */
+    encryptedSessionData: text('encrypted_session_data'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -63,6 +74,7 @@ export const whatsappAccounts = pgTable(
   (table) => ({
     tenantIdx: index('whatsapp_accounts_tenant_idx').on(table.tenantId),
     phoneNumberIdIdx: uniqueIndex('whatsapp_accounts_phone_number_id_idx').on(table.phoneNumberId),
+    providerIdx: index('whatsapp_accounts_provider_idx').on(table.provider),
   }),
 );
 

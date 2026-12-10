@@ -30,10 +30,14 @@ import { EncryptionService } from '../../shared/crypto/encryption.service';
 import { createId } from '../../database/utils/id';
 import { LabService } from '../lab/lab.service';
 import { AiProvidersService } from '../ai-providers/ai-providers.service';
-import type { ConnectWhatsappDto, EmbeddedSignupDto, SendMessageDto } from './dto/connect-account.dto';
+import type { ConnectWhatsappDto, EmbeddedSignupDto, SendMessageDto, ConnectWhatsappWebDto } from './dto/connect-account.dto';
 import { REDIS_TOKEN } from '../../shared/redis/redis.module';
 import type { ChatMessageDto } from '../lab/dto/chat.dto';
 import { classifyMetaSendError, describeFailure, isCallingOnlyError, type SendFailure } from './meta-errors';
+import { WhatsAppGatewayService } from './gateway/whatsapp-gateway.service';
+import type { IncomingChannelMessage } from './types/provider.types';
+import type { WhatsAppProviderType } from './types/provider.types';
+import { FEATURE_FLAGS } from './types/provider.types';
 
 /** Configurável só para testes locais com uma Meta simulada. */
 const META_GRAPH_URL = process.env.META_GRAPH_URL || 'https://graph.facebook.com/v22.0';
@@ -87,16 +91,17 @@ function historyText(content: unknown): string {
 export interface WhatsappAccountView {
   id: string;
   tenantId: string;
+  provider: string;
   displayName: string | null;
   phoneNumber: string | null;
-  phoneNumberId: string;
-  wabaId: string;
+  phoneNumberId: string | null;
+  wabaId: string | null;
   status: WhatsappAccount['status'];
   qualityRating: string | null;
   messagingLimitTier: string | null;
   lastSyncedAt: Date | null;
   agentId: string | null;
-  credentialSource: 'client' | 'embedded';
+  credentialSource: string;
   hasAppSecret: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -137,9 +142,13 @@ export class WhatsappService {
     private readonly planLimits: PlanLimitsService,
     private readonly webhooks: WebhooksService,
     private readonly aiProviders: AiProvidersService,
+    private readonly gateway: WhatsAppGatewayService,
     @InjectQueue(WHATSAPP_INBOUND_QUEUE) private readonly inboundQueue: Queue<WhatsappInboundJobData>,
     @Inject(REDIS_TOKEN) private readonly redis: Redis,
-  ) {}
+  ) {
+    // Register the inbound handler so the gateway routes messages into the pipeline
+    this.gateway.onInbound((msg) => this.routeInboundFromGateway(msg));
+  }
 
   /** WhatsApp oficial só nos planos que o incluem, até o limite de números. */
   private async assertCanConnectNumber(tenantId: string, phoneNumberId?: string): Promise<void> {
@@ -197,16 +206,17 @@ export class WhatsappService {
     return {
       id: account.id,
       tenantId: account.tenantId,
+      provider: account.provider ?? 'meta_cloud',
       displayName: account.displayName,
       phoneNumber: account.phoneNumber,
-      phoneNumberId: account.phoneNumberId,
-      wabaId: account.wabaId,
+      phoneNumberId: account.phoneNumberId ?? null,
+      wabaId: account.wabaId ?? null,
       status: account.status,
       qualityRating: account.qualityRating,
       messagingLimitTier: account.messagingLimitTier,
       lastSyncedAt: account.lastSyncedAt,
       agentId: account.agentId,
-      credentialSource: account.credentialSource === 'client' ? 'client' : 'embedded',
+      credentialSource: account.credentialSource ?? 'embedded',
       hasAppSecret: Boolean(account.appSecret),
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
@@ -219,6 +229,13 @@ export class WhatsappService {
     return `${base}/v1/webhook/whatsapp/${accountId}`;
   }
 
+  /** Assert that an account has Meta Cloud credentials. Throws BadRequestException if not. */
+  private assertMetaAccount(account: WhatsappAccount): asserts account is WhatsappAccount & { phoneNumberId: string; wabaId: string; accessToken: string; verifyToken: string } {
+    if (!account.phoneNumberId || !account.wabaId) {
+      throw new BadRequestException('Esta operação requer uma conta Meta Cloud com Phone Number ID e WABA ID.');
+    }
+  }
+
   /** Dados que o cliente cola no painel da Meta (Webhook → Callback URL e Verify token). */
   async webhookSetup(tenantId: string, accountId: string): Promise<{ callbackUrl: string; verifyToken: string; fields: string[] }> {
     const account = await this.getAccount(tenantId, accountId);
@@ -226,6 +243,7 @@ export class WhatsappService {
     if (account.credentialSource !== 'client') {
       throw new BadRequestException('Este número foi conectado pelo app da Walletz; o webhook já é gerenciado pela plataforma.');
     }
+    this.assertMetaAccount(account);
     return { callbackUrl: this.webhookUrlFor(account.id), verifyToken: account.verifyToken, fields: ['messages'] };
   }
 
@@ -431,6 +449,7 @@ export class WhatsappService {
   }> {
     const account = await this.getAccount(tenantId, accountId);
     await this.assertAccountUsable(tenantId, account.id);
+    this.assertMetaAccount(account);
     const accessToken = this.decryptToken(account);
 
     const subResult = await this.subscribeApp(account.wabaId, accessToken);
@@ -585,6 +604,9 @@ export class WhatsappService {
 
     void this.syncTemplates(account!.id, tenantId).catch((e) => this.logger.warn(`Template sync failed: ${e}`));
 
+    // Register with MetaCloud provider so gateway can send via this connection
+    this.gateway.getMetaCloudProvider().register(account!.id, phoneNumberId, accessToken);
+
     return {
       account: this.toView(account!),
       webhook: { callbackUrl: this.webhookUrlFor(account!.id), verifyToken, fields: ['messages'] },
@@ -602,6 +624,7 @@ export class WhatsappService {
   ): Promise<WhatsappAccountView> {
     const account = await this.getAccount(tenantId, accountId);
     await this.assertAccountUsable(tenantId, account.id);
+    this.assertMetaAccount(account);
     const accessToken = dto.accessToken?.trim() || this.decryptToken(account);
     const appSecret = dto.appSecret?.trim() || (account.appSecret ? this.encryptionService.tryDecrypt(account.appSecret) : null);
     if (!appSecret) throw new BadRequestException('Informe o App Secret do app da Meta.');
@@ -808,8 +831,8 @@ export class WhatsappService {
     const existing = await this.getAccount(tenantId, accountId);
     await this.assertAccountUsable(tenantId, existing.id);
     // Reuse the embedded signup flow — it upserts on phoneNumberId conflict
-    dto.phoneNumberId = dto.phoneNumberId ?? existing.phoneNumberId;
-    dto.wabaId = dto.wabaId ?? existing.wabaId;
+    dto.phoneNumberId = dto.phoneNumberId ?? existing.phoneNumberId ?? undefined;
+    dto.wabaId = dto.wabaId ?? existing.wabaId ?? undefined;
     const account = await this.embeddedSignup(dto, tenantId, userId);
 
     await this.auditService.log({
@@ -840,6 +863,141 @@ export class WhatsappService {
     });
   }
 
+  // ─── WhatsApp Web (QR Code) ───────────────────────────────────────────────────
+
+  /** Create a new WA Web connection and start QR session. Returns the accountId. */
+  async connectWhatsappWeb(tenantId: string, userId: string, dto: ConnectWhatsappWebDto): Promise<{ accountId: string }> {
+    if (!FEATURE_FLAGS.WHATSAPP_WEB_ENABLED()) {
+      throw new BadRequestException('WhatsApp Web está desativado neste ambiente.');
+    }
+    await this.planLimits.assertFeature(tenantId, 'whatsapp');
+    await this.planLimits.assertCanAdd(tenantId, 'whatsappNumbers');
+
+    const [account] = await this.db
+      .insert(whatsappAccounts)
+      .values({
+        tenantId,
+        provider: 'whatsapp_web',
+        displayName: dto.displayName ?? 'WhatsApp Web',
+        credentialSource: 'web',
+        status: 'waiting_qr',
+        agentId: dto.agentId ?? null,
+        connectedByUserId: userId,
+        // Meta fields not used for WA Web
+        phoneNumberId: null,
+        wabaId: null,
+        accessToken: null,
+        verifyToken: null,
+      })
+      .returning();
+
+    await this.auditService.log({
+      action: 'whatsapp.web_connect_initiated',
+      resourceType: 'whatsapp_account',
+      resourceId: account!.id,
+      tenantId,
+      userId,
+    });
+
+    return { accountId: account!.id };
+  }
+
+  /**
+   * Stream QR code for a WA Web connection.
+   * Writes SSE events to the response object.
+   */
+  async streamQrCode(
+    tenantId: string,
+    accountId: string,
+    onEvent: (event: 'qr' | 'connected' | 'error', data: string) => void,
+  ): Promise<void> {
+    if (!FEATURE_FLAGS.WHATSAPP_WEB_ENABLED()) {
+      onEvent('error', 'WhatsApp Web desativado');
+      return;
+    }
+    const account = await this.getAccount(tenantId, accountId);
+    if (account.provider !== 'whatsapp_web') {
+      onEvent('error', 'Esta conta não usa QR Code');
+      return;
+    }
+
+    const webProvider = this.gateway.getWhatsAppWebProvider();
+
+    const savedState = account.encryptedSessionData
+      ? this.encryptionService.tryDecrypt(account.encryptedSessionData)
+      : undefined;
+
+    const parsedState = savedState ? JSON.parse(savedState) : undefined;
+
+    await webProvider.requestQr(
+      account.id,
+      (qr) => onEvent('qr', qr),
+      async () => {
+        await this.db
+          .update(whatsappAccounts)
+          .set({ status: 'connected', phoneNumber: null, updatedAt: new Date() })
+          .where(and(eq(whatsappAccounts.id, accountId), eq(whatsappAccounts.tenantId, tenantId)));
+        onEvent('connected', accountId);
+      },
+      async (err) => {
+        await this.db
+          .update(whatsappAccounts)
+          .set({ status: 'error', updatedAt: new Date() })
+          .where(and(eq(whatsappAccounts.id, accountId), eq(whatsappAccounts.tenantId, tenantId)));
+        onEvent('error', err.message);
+      },
+      {
+        savedAuthState: parsedState,
+        onSessionSaved: async (encryptedJson) => {
+          await this.db
+            .update(whatsappAccounts)
+            .set({ encryptedSessionData: this.encryptionService.encrypt(encryptedJson), updatedAt: new Date() })
+            .where(and(eq(whatsappAccounts.id, accountId), eq(whatsappAccounts.tenantId, tenantId)));
+        },
+        encryptFn: (plain) => plain,
+      },
+    );
+  }
+
+  /**
+   * Handle inbound message from the WhatsApp Gateway (any provider).
+   * Normalizes and queues for AI processing — same pipeline as Meta webhooks.
+   */
+  private async routeInboundFromGateway(msg: IncomingChannelMessage): Promise<void> {
+    const account = await this.db
+      .select()
+      .from(whatsappAccounts)
+      .where(and(eq(whatsappAccounts.id, msg.connectionId), isNull(whatsappAccounts.deletedAt)))
+      .limit(1)
+      .then((r) => r[0]);
+
+    if (!account) {
+      this.logger.warn(`Gateway inbound: account ${msg.connectionId} not found`);
+      return;
+    }
+
+    // Reuse existing pipeline — build a WaMessage-compatible object
+    const waMessage: WaMessage = {
+      id: msg.id,
+      from: msg.from,
+      timestamp: String(Math.floor(msg.timestamp.getTime() / 1000)),
+      type: msg.type as WaMessage['type'],
+      text: msg.text ? { body: msg.text } : undefined,
+    };
+
+    await this.inboundQueue.add(
+      `inbound-gw-${msg.id}`,
+      { phoneNumberId: account.phoneNumberId ?? account.id, message: waMessage },
+      {
+        jobId: `wa-inbound-${msg.id}`,
+        removeOnComplete: { count: 500 },
+        removeOnFail: { count: 200 },
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 2000 },
+      },
+    );
+  }
+
   /**
    * Detects Meta token expiry/revocation (error codes 190, 102, 463)
    * and marks the account as needing reconnection.
@@ -866,6 +1024,7 @@ export class WhatsappService {
 
   /** Returns plaintext access token from stored (encrypted) value. */
   private decryptToken(account: WhatsappAccount): string {
+    if (!account.accessToken) throw new BadRequestException('Esta conta não possui token de acesso configurado.');
     return this.encryptionService.tryDecrypt(account.accessToken) ?? account.accessToken;
   }
 
@@ -878,6 +1037,7 @@ export class WhatsappService {
   ): Promise<{ messageId: string; status: string }> {
     const account = await this.getAccount(tenantId, accountId);
     await this.assertAccountUsable(tenantId, account.id);
+    this.assertMetaAccount(account);
 
     if (account.status !== 'connected') {
       throw new BadRequestException('WhatsApp account is not connected');
@@ -1464,7 +1624,7 @@ export class WhatsappService {
     const secret = account?.appSecret ? this.encryptionService.tryDecrypt(account.appSecret) : null;
     if (!account || !secret) throw new UnauthorizedException('Webhook desconhecido');
     this.assertSignature(secret, signature, rawBody);
-    await this.dispatchWebhookPayload(payload, account.phoneNumberId);
+    await this.dispatchWebhookPayload(payload, account.phoneNumberId ?? undefined);
   }
 
   private assertSignature(appSecret: string, signature: string | undefined, rawBody: Buffer): void {
@@ -1709,6 +1869,7 @@ export class WhatsappService {
       'Não enviaremos mais mensagens promocionais. ' +
       'Se precisar de suporte, responda qualquer coisa a esta mensagem.';
 
+    this.assertMetaAccount(account);
     const bearerToken = this.decryptToken(account);
     await firstValueFrom(
       this.httpService.post(

@@ -1,15 +1,16 @@
 import {
   Controller, Get, Post, Delete, Param, Body, Query,
-  UseGuards, Headers, RawBodyRequest, Req, HttpCode, Logger, Patch, Put,
+  UseGuards, Headers, RawBodyRequest, Req, HttpCode, Logger, Patch, Put, Res, Sse,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { Observable } from 'rxjs';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../../shared/rbac/rbac.guard';
 import { Roles } from '../../shared/rbac/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { WhatsappService } from './whatsapp.service';
-import { ConnectWhatsappDto, EmbeddedSignupDto, SendMessageDto, UpdateWhatsappCredentialsDto, SetWhatsappAgentDto } from './dto/connect-account.dto';
+import { ConnectWhatsappDto, EmbeddedSignupDto, SendMessageDto, UpdateWhatsappCredentialsDto, SetWhatsappAgentDto, ConnectWhatsappWebDto } from './dto/connect-account.dto';
 import { PlanExempt, RequiresFeature } from '../../shared/plans/requires-feature.decorator';
 
 @ApiTags('whatsapp')
@@ -300,5 +301,67 @@ export class WhatsappController {
     @Query('refresh') refresh?: string,
   ) {
     return this.whatsappService.getSendHealth(tenantId, accountId, refresh === 'true');
+  }
+
+  // ─── WhatsApp Web (QR Code) ──────────────────────────────────────────────────
+
+  @Post('tenants/:tenantId/whatsapp/web/connect')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @ApiBearerAuth()
+  @Roles('admin', 'owner')
+  @ApiOperation({ summary: 'Iniciar conexão WhatsApp Web (QR Code) — experimental' })
+  connectWhatsappWeb(
+    @Param('tenantId') tenantId: string,
+    @CurrentUser() user: { id: string },
+    @Body() dto: ConnectWhatsappWebDto,
+  ) {
+    return this.whatsappService.connectWhatsappWeb(tenantId, user.id, dto);
+  }
+
+  @Get('tenants/:tenantId/whatsapp/accounts/:accountId/qr')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @ApiBearerAuth()
+  @Roles('admin', 'owner')
+  @ApiOperation({ summary: 'Stream QR Code via SSE para conexão WhatsApp Web' })
+  streamQr(
+    @Param('tenantId') tenantId: string,
+    @Param('accountId') accountId: string,
+    @Res() res: Response,
+  ) {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    const send = (event: string, data: string) => {
+      res.write(`event: ${event}\ndata: ${JSON.stringify({ data })}\n\n`);
+      if (typeof (res as unknown as { flush?: () => void }).flush === 'function') {
+        (res as unknown as { flush: () => void }).flush();
+      }
+    };
+
+    void this.whatsappService.streamQrCode(tenantId, accountId, (event, data) => {
+      send(event, data);
+      if (event === 'connected' || event === 'error') {
+        res.end();
+      }
+    }).catch((err: unknown) => {
+      send('error', err instanceof Error ? err.message : String(err));
+      res.end();
+    });
+  }
+
+  @Get('tenants/:tenantId/whatsapp/providers')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @ApiBearerAuth()
+  @Roles('viewer')
+  @PlanExempt()
+  @ApiOperation({ summary: 'Lista providers disponíveis (feature flags)' })
+  getAvailableProviders() {
+    return {
+      meta_cloud: process.env['WHATSAPP_META_ENABLED'] !== 'false',
+      whatsapp_web: process.env['WHATSAPP_WEB_ENABLED'] === 'true',
+      bsp: process.env['WHATSAPP_BSP_ENABLED'] === 'true',
+    };
   }
 }
