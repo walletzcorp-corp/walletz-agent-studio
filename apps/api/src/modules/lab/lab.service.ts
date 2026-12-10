@@ -1,8 +1,9 @@
-﻿import { Injectable, Inject, Logger, NotFoundException } from '@nestjs/common';
-import { eq, and, isNull, isNotNull } from 'drizzle-orm';
+﻿import { Injectable, Inject, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { eq, and, isNull, isNotNull, desc, sql } from 'drizzle-orm';
 import { DRIZZLE_TOKEN, type DrizzleDB } from '../../database/database.module';
 import { agents } from '../../database/schema/agents';
 import { knowledgeItems } from '../../database/schema/knowledge';
+import { labSessions } from '../../database/schema/lab';
 import { KnowledgeRetrievalService } from '../knowledge/knowledge-retrieval.service';
 import { createId } from '../../database/utils/id';
 import { SchedulingToolsService} from '../calendars/scheduling-tools.service';
@@ -11,6 +12,7 @@ import { PlanLimitsService } from '../../shared/plans/plan-limits.service';
 import { PcConnectorService } from '../pc-connector/pc-connector.service';
 import { LlmUsageService } from '../../shared/llm-usage/llm-usage.service';
 import { LabChatDto, ChatMessageDto } from './dto/chat.dto';
+import { CreateLabSessionDto, UpdateLabSessionDto, SessionMessageDto } from './dto/session.dto';
 import { AiProvidersService } from '../ai-providers/ai-providers.service';
 import { LlmProviderError } from '../ai-providers/llm/llm.types';
 
@@ -405,6 +407,100 @@ Você está conectado ao computador "${pcDevice.deviceName}" e pode executar tar
     parts.push('\n\nSempre responda no idioma do usuário. Seja claro, objetivo e útil.');
 
     return parts.join('\n');
+  }
+
+  // ── Lab session persistence ──────────────────────────────────────────────
+
+  async createSession(tenantId: string, userId: string, dto: CreateLabSessionDto) {
+    const [session] = await this.db
+      .insert(labSessions)
+      .values({
+        tenantId,
+        userId,
+        agentId: dto.agentId,
+        title: dto.title ?? null,
+        mode: dto.mode ?? 'simulation',
+        messages: [],
+      })
+      .returning();
+    return session!;
+  }
+
+  async listSessions(tenantId: string, agentId?: string) {
+    const conditions = agentId
+      ? and(eq(labSessions.tenantId, tenantId), eq(labSessions.agentId, agentId))
+      : eq(labSessions.tenantId, tenantId);
+
+    return this.db
+      .select({
+        id: labSessions.id,
+        agentId: labSessions.agentId,
+        title: labSessions.title,
+        mode: labSessions.mode,
+        messageCount: sql<number>`jsonb_array_length(${labSessions.messages})`,
+        createdAt: labSessions.createdAt,
+        updatedAt: labSessions.updatedAt,
+      })
+      .from(labSessions)
+      .where(conditions)
+      .orderBy(desc(labSessions.updatedAt))
+      .limit(50);
+  }
+
+  async getSession(tenantId: string, sessionId: string) {
+    const [session] = await this.db
+      .select()
+      .from(labSessions)
+      .where(and(eq(labSessions.id, sessionId), eq(labSessions.tenantId, tenantId)));
+    if (!session) throw new NotFoundException('Lab session not found');
+    return session;
+  }
+
+  async updateSession(tenantId: string, sessionId: string, dto: UpdateLabSessionDto) {
+    const [existing] = await this.db
+      .select({ id: labSessions.id })
+      .from(labSessions)
+      .where(and(eq(labSessions.id, sessionId), eq(labSessions.tenantId, tenantId)));
+    if (!existing) throw new NotFoundException('Lab session not found');
+
+    const [updated] = await this.db
+      .update(labSessions)
+      .set({
+        ...(dto.title !== undefined && { title: dto.title }),
+        ...(dto.messages !== undefined && { messages: dto.messages }),
+        updatedAt: new Date(),
+      })
+      .where(eq(labSessions.id, sessionId))
+      .returning();
+    return updated!;
+  }
+
+  async deleteSession(tenantId: string, sessionId: string) {
+    const [existing] = await this.db
+      .select({ id: labSessions.id })
+      .from(labSessions)
+      .where(and(eq(labSessions.id, sessionId), eq(labSessions.tenantId, tenantId)));
+    if (!existing) throw new NotFoundException('Lab session not found');
+
+    await this.db.delete(labSessions).where(eq(labSessions.id, sessionId));
+  }
+
+  async appendMessageToSession(
+    tenantId: string,
+    sessionId: string,
+    message: SessionMessageDto,
+  ) {
+    const [existing] = await this.db
+      .select({ id: labSessions.id, messages: labSessions.messages })
+      .from(labSessions)
+      .where(and(eq(labSessions.id, sessionId), eq(labSessions.tenantId, tenantId)));
+    if (!existing) return;
+
+    const msgs = (existing.messages as SessionMessageDto[]).concat(message);
+    await this.db
+      .update(labSessions)
+      .set({ messages: msgs, updatedAt: new Date() })
+      .where(eq(labSessions.id, sessionId));
   }
 }
 

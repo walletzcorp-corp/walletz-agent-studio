@@ -13,3 +13,4 @@ export * from './pc-devices';
 export * from './ai-providers';
 export * from './channels';
 export * from './vertical-templates';
+export * from './lab';

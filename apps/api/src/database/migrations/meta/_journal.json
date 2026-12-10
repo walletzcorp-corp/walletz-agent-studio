@@ -85,6 +85,13 @@
       "when": 1797638401000,
       "tag": "0011_vertical-templates",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797638402000,
+      "tag": "0011_lab-sessions",
+      "breakpoints": true
     }
   ]
 }
