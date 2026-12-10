@@ -40,10 +40,11 @@ describe('WhatsApp inbound webhook -> fila durável', () => {
 
   function setup() {
     const queue = { add: jest.fn().mockResolvedValue({ id: 'queued' }) };
+    const gateway = { onInbound: jest.fn() };
     const service = new WhatsappService(
       {} as never, {} as never, {} as never,
       { hmacSha256: (secret: string, body: Buffer) => crypto.createHmac('sha256', secret).update(body).digest('hex') } as never,
-      {} as never, {} as never, {} as never, {} as never, queue as never, {} as never,
+      {} as never, {} as never, {} as never, {} as never, gateway as never, queue as never,
     );
     const body = Buffer.from(JSON.stringify(webhook));
     const signature = `sha256=${crypto.createHmac('sha256', 'test-app-secret').update(body).digest('hex')}`;

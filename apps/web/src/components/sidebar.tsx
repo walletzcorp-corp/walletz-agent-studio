@@ -33,10 +33,11 @@ const NAV_SECTIONS: NavSection[] = [
   {
     label: 'Agentes',
     items: [
-      { href: '/agentes',     label: 'Meus Agentes',        icon: Bot },
-      { href: '/conhecimento',label: 'Conhecimento',        icon: BookOpen },
-      { href: '/ensinar',     label: 'Ensinar IA',          icon: GraduationCap },
-      { href: '/laboratorio', label: 'Laboratório',         icon: FlaskConical },
+      { href: '/agentes',               label: 'Meus Agentes',        icon: Bot, exact: true },
+      { href: '/agentes/marketplace',   label: 'Marketplace',         icon: Sparkles, badge: 'Novo' },
+      { href: '/conhecimento',          label: 'Conhecimento',        icon: BookOpen },
+      { href: '/ensinar',               label: 'Ensinar IA',          icon: GraduationCap },
+      { href: '/laboratorio',           label: 'Laboratório',         icon: FlaskConical },
     ],
   },
   {
@@ -81,7 +82,13 @@ export function Sidebar({ tenantName }: SidebarProps) {
   const pathname = usePathname();
 
   function isActive(item: NavItem) {
-    if (item.exact) return pathname === item.href;
+    if (item.exact) {
+      // exact for /agentes means it matches /agentes and /agentes/[agentId] but NOT /agentes/marketplace
+      if (item.href === '/agentes') {
+        return pathname === '/agentes' || (pathname.startsWith('/agentes/') && !pathname.startsWith('/agentes/marketplace'));
+      }
+      return pathname === item.href;
+    }
     // /configuracoes/ia must not match /configuracoes
     if (item.href === '/configuracoes') return pathname === '/configuracoes' || (pathname.startsWith('/configuracoes') && !pathname.startsWith('/configuracoes/ia'));
     return pathname.startsWith(item.href);

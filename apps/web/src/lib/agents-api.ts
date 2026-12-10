@@ -1,5 +1,44 @@
 import { api } from './api';
 
+export interface VerticalTemplate {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  description: string;
+  icon: string;
+  version: string;
+  defaultPersonality: {
+    name?: string;
+    role?: string;
+    tone?: string;
+    traits?: string[];
+    greeting?: string;
+  };
+  defaultSystemInstructions: string | null;
+  defaultCapabilities: string[];
+  defaultEscalationRules: { triggers?: string[]; maxTurns?: number };
+  guardrails: string[];
+  onboardingQuestions: Array<{
+    id: string;
+    label: string;
+    field: string;
+    type: 'text' | 'textarea' | 'boolean' | 'select';
+    required?: boolean;
+    placeholder?: string;
+    options?: string[];
+  }>;
+  suggestedIntegrations: string[];
+  complianceRules: string[];
+  active: boolean;
+}
+
+export interface VerticalTemplateCategory {
+  slug: string;
+  label: string;
+  icon: string;
+}
+
 export interface Agent {
   id: string;
   tenantId: string;
@@ -39,6 +78,15 @@ export const agentsApi = {
 
   templates: (tenantId: string) =>
     api.get<Record<string, unknown>[]>(`/tenants/${tenantId}/agents/templates`),
+
+  verticalTemplates: (tenantId: string, category?: string) =>
+    api.get<VerticalTemplate[]>(`/tenants/${tenantId}/agents/vertical-templates${category ? `?category=${category}` : ''}`),
+
+  verticalTemplateCategories: (tenantId: string) =>
+    api.get<VerticalTemplateCategory[]>(`/tenants/${tenantId}/agents/vertical-templates/categories`),
+
+  verticalTemplate: (tenantId: string, slug: string, version?: string) =>
+    api.get<VerticalTemplate>(`/tenants/${tenantId}/agents/vertical-templates/${slug}${version ? `?version=${version}` : ''}`),
 
   tools: (tenantId: string) =>
     api.get<{ name: string; label: string; category: string }[]>(`/tenants/${tenantId}/agents/tools`),

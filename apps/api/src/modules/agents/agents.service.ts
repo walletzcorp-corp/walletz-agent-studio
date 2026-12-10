@@ -72,6 +72,8 @@ export class AgentsService {
         channels: dto.channels ?? [],
         workingHours: dto.workingHours ?? {},
         handoffCriteria: defaults.handoffCriteria,
+        verticalTemplateSlug: dto.verticalTemplateSlug,
+        verticalTemplateVersion: dto.verticalTemplateVersion ?? (dto.verticalTemplateSlug ? '1' : undefined),
         createdByUserId: userId,
         status: 'draft',
       })
