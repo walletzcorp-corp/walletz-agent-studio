@@ -40,6 +40,10 @@ postgres_data/
 redis_data/
 minio_data/
 
+# Local PostgreSQL dev instances (project-specific)
+.pgdata/
+.pgdata16/
+
 # Security - NEVER commit these
 *.pem
 *.key

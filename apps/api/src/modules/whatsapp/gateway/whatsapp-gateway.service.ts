@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { MetaCloudWhatsAppProvider } from '../providers/meta-cloud/meta-cloud.provider';
-import type { WhatsAppWebProvider } from '../providers/whatsapp-web/whatsapp-web.provider';
-import type { BspWhatsAppProvider } from '../providers/bsp/bsp.provider';
+import { MetaCloudWhatsAppProvider } from '../providers/meta-cloud/meta-cloud.provider';
+import { WhatsAppWebProvider } from '../providers/whatsapp-web/whatsapp-web.provider';
+import { BspWhatsAppProvider } from '../providers/bsp/bsp.provider';
 import type { WhatsAppProviderType, OutgoingChannelMessage, IncomingChannelMessage } from '../types/provider.types';
 import { FEATURE_FLAGS } from '../types/provider.types';
 
