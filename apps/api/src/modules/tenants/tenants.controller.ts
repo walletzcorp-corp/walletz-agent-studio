@@ -22,9 +22,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../../shared/rbac/rbac.guard';
 import { Roles } from '../../shared/rbac/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { CurrentTenant } from './decorators/current-tenant.decorator';
 import type { JwtPayload } from '../auth/auth.service';
-import type { TenantContext } from './decorators/current-tenant.decorator';
 
 @ApiTags('tenants')
 @Controller('tenants')

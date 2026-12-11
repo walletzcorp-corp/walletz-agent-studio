@@ -2,7 +2,7 @@ import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { eq, and } from 'drizzle-orm';
 import { DRIZZLE_TOKEN, type DrizzleDB } from '../../database/database.module';
 import { contacts, contactIdentities, consents, suppressions } from '../../database/schema/contacts';
-import { conversations, messages } from '../../database/schema/conversations';
+import { conversations } from '../../database/schema/conversations';
 import { AuditService } from '../../shared/audit/audit.service';
 
 export interface DataSubjectExport {
@@ -47,12 +47,6 @@ export class PrivacyService {
         .from(conversations)
         .where(and(eq(conversations.contactId, contactId), eq(conversations.tenantId, tenantId))),
     ]);
-
-    const [_msgCount] = await this.db
-      .select({ count: messages.id })
-      .from(messages)
-      .innerJoin(conversations, eq(messages.conversationId, conversations.id))
-      .where(and(eq(conversations.contactId, contactId), eq(conversations.tenantId, tenantId)));
 
     const suppFiltered = suppressionRows.filter((s) =>
       identityRows.some((i) => i.normalizedValue === s.normalizedValue),
