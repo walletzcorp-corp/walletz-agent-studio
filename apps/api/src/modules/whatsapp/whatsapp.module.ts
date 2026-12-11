@@ -9,6 +9,9 @@ import { WhatsappController } from './whatsapp.controller';
 import { WhatsappInboundProcessor } from './whatsapp.processor';
 import { WHATSAPP_INBOUND_QUEUE } from './whatsapp.queue';
 import { WhatsappService } from './whatsapp.service';
+import { MetaCloudWhatsAppProvider } from './providers/meta-cloud/meta-cloud.provider';
+import { WhatsAppWebProvider } from './providers/whatsapp-web/whatsapp-web.provider';
+import { BspWhatsAppProvider } from './providers/bsp/bsp.provider';
 import { WhatsAppGatewayService } from './gateway/whatsapp-gateway.service';
 
 @Module({
@@ -21,7 +24,14 @@ import { WhatsAppGatewayService } from './gateway/whatsapp-gateway.service';
     AiProvidersModule,
   ],
   controllers: [WhatsappController],
-  providers: [WhatsappService, WhatsappInboundProcessor, WhatsAppGatewayService],
-  exports: [WhatsappService],
+  providers: [
+    WhatsappService,
+    WhatsappInboundProcessor,
+    MetaCloudWhatsAppProvider,
+    WhatsAppWebProvider,
+    BspWhatsAppProvider,
+    WhatsAppGatewayService,
+  ],
+  exports: [WhatsappService, WhatsAppGatewayService],
 })
 export class WhatsappModule {}
