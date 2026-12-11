@@ -9,10 +9,8 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
-  Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { TenantsService } from './tenants.service';
 import { PlanLimitsService } from '../../shared/plans/plan-limits.service';
 import { PLAN_CATALOG, PLAN_SLUGS } from '../../shared/plans/plan-catalog';

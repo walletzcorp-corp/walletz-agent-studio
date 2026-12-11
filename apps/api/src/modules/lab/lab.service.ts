@@ -1,4 +1,4 @@
-﻿import { Injectable, Inject, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+﻿import { Injectable, Inject, Logger, NotFoundException } from '@nestjs/common';
 import { eq, and, isNull, isNotNull, desc, sql } from 'drizzle-orm';
 import { DRIZZLE_TOKEN, type DrizzleDB } from '../../database/database.module';
 import { agents } from '../../database/schema/agents';

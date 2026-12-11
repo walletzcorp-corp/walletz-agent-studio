@@ -1,7 +1,7 @@
 import {
   Injectable, Inject, NotFoundException,
 } from '@nestjs/common';
-import { eq, and, isNull, desc, inArray } from 'drizzle-orm';
+import { eq, and, isNull, desc } from 'drizzle-orm';
 import { DRIZZLE_TOKEN, type DrizzleDB } from '../../database/database.module';
 import { contacts, contactIdentities, consents } from '../../database/schema/contacts';
 import { AuditService } from '../../shared/audit/audit.service';
