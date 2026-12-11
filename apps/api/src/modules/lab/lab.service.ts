@@ -337,6 +337,10 @@ export class LabService {
     if (agent.tone) parts.push(`\nTom de comunicação: ${agent.tone}`);
     if (agent.language) parts.push(`\nIdioma principal: ${agent.language}`);
 
+    if (!schedulingSettings) {
+      parts.push(`\n## Restrição de Agendamento\n\nVocê NÃO tem acesso a nenhuma agenda. NUNCA diga que marcou, confirmou ou agendou qualquer reunião. Se solicitado, informe que não possui essa capacidade no momento.`);
+    }
+
     if (schedulingSettings) {
       parts.push(`
 ## Capacidade de Agendamento
