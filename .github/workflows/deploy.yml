@@ -78,6 +78,8 @@ jobs:
     needs: build
     if: vars.AGENT_STUDIO_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      packages: read
     steps:
       - name: Configura SSH
         env:
@@ -96,9 +98,11 @@ jobs:
             "cd /srv/prod/agent-studio && sed -i '/^META_APP_SECRET=/d' .env && printf 'META_APP_SECRET=%s\n' '${META_APP_SECRET}' >> .env && docker compose restart api"
         continue-on-error: true
       - name: Deploy
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ needs.build.outputs.tag }}"
-          OUTPUT=$(ssh -p "${{ vars.PROD_PORT }}" "deploy@${{ vars.PROD_HOST }}" "$TAG" 2>&1)
+          OUTPUT=$(ssh -p "${{ vars.PROD_PORT }}" "deploy@${{ vars.PROD_HOST }}" "$TAG $GHCR_TOKEN" 2>&1)
           EXIT_CODE=$?
           echo "$OUTPUT"
           if [ "$EXIT_CODE" -ne 0 ]; then
