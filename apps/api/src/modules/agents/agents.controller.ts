@@ -1,4 +1,4 @@
-﻿import {
+import {
   Controller,
   Get,
   Post,
@@ -6,14 +6,12 @@
   Delete,
   Body,
   Param,
-  Query,
   UseGuards,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
 import { AgentsService } from './agents.service';
-import { VerticalTemplatesService } from './vertical-templates.service';
 import { CreateAgentDto } from './dto/create-agent.dto';
 import { UpdateAgentDto } from './dto/update-agent.dto';
 import { SetToolPermissionDto } from './dto/tool-permission.dto';
@@ -21,7 +19,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RbacGuard } from '../../shared/rbac/rbac.guard';
 import { Roles } from '../../shared/rbac/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { JwtPayload } from '../auth/auth.service';
+import type { JwtPayload } from '../auth/auth.service';
 
 @ApiTags('agents')
 @Controller('tenants/:tenantId/agents')
@@ -29,39 +27,13 @@ import { JwtPayload } from '../auth/auth.service';
 @ApiBearerAuth()
 @ApiHeader({ name: 'x-tenant-slug', required: true })
 export class AgentsController {
-  constructor(
-    private readonly agentsService: AgentsService,
-    private readonly verticalTemplatesService: VerticalTemplatesService,
-  ) {}
+  constructor(private readonly agentsService: AgentsService) {}
 
   @Get('templates')
   @Roles('viewer')
-  @ApiOperation({ summary: 'Listar templates de agente disponíveis (legado)' })
+  @ApiOperation({ summary: 'Listar templates de agente disponíveis' })
   getTemplates() {
     return this.agentsService.getTemplates();
-  }
-
-  @Get('vertical-templates')
-  @Roles('viewer')
-  @ApiOperation({ summary: 'Listar templates verticais do marketplace' })
-  @ApiQuery({ name: 'category', required: false })
-  getVerticalTemplates(@Query('category') category?: string) {
-    return this.verticalTemplatesService.findAll(category);
-  }
-
-  @Get('vertical-templates/categories')
-  @Roles('viewer')
-  @ApiOperation({ summary: 'Listar categorias do marketplace' })
-  getVerticalCategories() {
-    return this.verticalTemplatesService.getCategories();
-  }
-
-  @Get('vertical-templates/:slug')
-  @Roles('viewer')
-  @ApiOperation({ summary: 'Detalhes de template vertical por slug' })
-  @ApiQuery({ name: 'version', required: false })
-  getVerticalTemplate(@Param('slug') slug: string, @Query('version') version?: string) {
-    return this.verticalTemplatesService.findBySlug(slug, version);
   }
 
   @Get('tools')

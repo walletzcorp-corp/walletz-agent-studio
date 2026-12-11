@@ -1,7 +1,6 @@
-import type {
-  CanActivate,
-  ExecutionContext} from '@nestjs/common';
 import {
+  CanActivate,
+  ExecutionContext,
   ForbiddenException,
   Inject,
   Injectable,

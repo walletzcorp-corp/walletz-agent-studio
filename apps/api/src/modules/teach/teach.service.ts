@@ -1,8 +1,8 @@
-﻿import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { TeachRepository } from './teach.repository';
 import { AuditService } from '../../shared/audit/audit.service';
 import { createId } from '../../database/utils/id';
-import { CreateKnowledgeItemDto, UpdateKnowledgeItemDto } from './dto/knowledge-item.dto';
+import type { CreateKnowledgeItemDto, UpdateKnowledgeItemDto } from './dto/knowledge-item.dto';
 
 @Injectable()
 export class TeachService {

@@ -1,4 +1,4 @@
-﻿import {
+import {
   Body,
   Controller,
   Get,
@@ -12,13 +12,12 @@
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Request } from 'express';
+import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { JwtPayload } from '../auth/auth.service';
+import type { JwtPayload } from '../auth/auth.service';
 import { PlatformAdminGuard } from './guards/platform-admin.guard';
-import { AdminService} from './admin.service';
-import { type AdminActor } from './admin.service';
+import { AdminService, type AdminActor } from './admin.service';
 import {
   CreateCustomerDto,
   CreateUserDto,

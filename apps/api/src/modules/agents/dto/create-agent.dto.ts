@@ -69,14 +69,4 @@ export class CreateAgentDto {
   @IsOptional()
   @IsObject()
   workingHours?: Record<string, unknown>;
-
-  @ApiProperty({ required: false, example: 'walletz-food-pizzaria', description: 'Slug do template vertical do marketplace' })
-  @IsOptional()
-  @IsString()
-  verticalTemplateSlug?: string;
-
-  @ApiProperty({ required: false, example: '1' })
-  @IsOptional()
-  @IsString()
-  verticalTemplateVersion?: string;
 }

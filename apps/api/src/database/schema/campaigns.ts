@@ -2,6 +2,7 @@ import {
   pgTable,
   text,
   timestamp,
+  boolean,
   integer,
   jsonb,
   pgEnum,

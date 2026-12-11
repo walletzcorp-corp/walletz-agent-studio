@@ -1,4 +1,4 @@
-﻿import {
+import {
   BadRequestException,
   ConflictException,
   Inject,
@@ -14,11 +14,10 @@ import { memberships, users } from '../../database/schema/users';
 import { randomBytes } from 'crypto';
 import { formatTaxId, maskTaxId, onlyDigits } from '../../shared/validation/tax-id';
 import { AuditService } from '../../shared/audit/audit.service';
-import { LlmUsageService} from '../../shared/llm-usage/llm-usage.service';
-import { startOfCurrentMonthUtc } from '../../shared/llm-usage/llm-usage.service';
+import { LlmUsageService, startOfCurrentMonthUtc } from '../../shared/llm-usage/llm-usage.service';
 import { PlanLimitsService } from '../../shared/plans/plan-limits.service';
 import { DEFAULT_PLAN, resolvePlan, type PlanSlug } from '../../shared/plans/plan-catalog';
-import {
+import type {
   CreateCustomerDto,
   CreateUserDto,
   ListActivityQueryDto,

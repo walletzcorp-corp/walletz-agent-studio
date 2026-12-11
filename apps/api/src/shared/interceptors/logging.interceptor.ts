@@ -1,11 +1,10 @@
-import type {
+import {
+  Injectable,
   NestInterceptor,
   ExecutionContext,
-  CallHandler} from '@nestjs/common';
-import {
-  Injectable
+  CallHandler,
 } from '@nestjs/common';
-import type { Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import type { Request, Response } from 'express';
 import { createLogger } from '../telemetry/logger';

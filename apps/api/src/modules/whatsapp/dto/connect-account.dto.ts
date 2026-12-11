@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, MaxLength, Matches, ValidateIf, IsIn } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, MaxLength, Matches, ValidateIf } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 /** Conexão com o app Meta do PRÓPRIO cliente (WhatsApp Cloud API oficial). */
@@ -102,32 +102,7 @@ export class SendMessageDto {
   idempotencyKey?: string;
 }
 
-/** Iniciar uma conexão WhatsApp Web (QR Code) */
 export class ConnectWhatsappWebDto {
-  @ApiProperty({ required: false, description: 'Agente que responde neste número' })
-  @IsOptional()
-  @IsString()
-  agentId?: string;
-
-  @ApiProperty({ required: false, description: 'Nome de exibição da conexão' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(128)
-  displayName?: string;
-}
-
-export class ConnectBspDto {
-  @ApiProperty({ description: 'BSP provider identifier' })
-  @IsString()
-  @IsIn(['infobip', '360dialog', 'twilio', 'weni', 'other'])
-  bspProvider!: string;
-
-  @ApiProperty({ description: 'API key for the BSP' })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(512)
-  apiKey!: string;
-
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()

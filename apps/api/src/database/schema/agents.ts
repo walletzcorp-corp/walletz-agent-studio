@@ -64,10 +64,6 @@ export const agents = pgTable(
     currentReleaseId: text('current_release_id'),
     /** Conexão de IA (BYOK) usada por este agente. null = conexão padrão do tenant. */
     aiConnectionId: text('ai_connection_id'),
-    /** Slug referencing a vertical_template (e.g. 'walletz-food-pizzaria'). Null for agents without a vertical template. */
-    verticalTemplateSlug: text('vertical_template_slug'),
-    /** Version of the vertical template this agent was created from. */
-    verticalTemplateVersion: text('vertical_template_version'),
     createdByUserId: text('created_by_user_id').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

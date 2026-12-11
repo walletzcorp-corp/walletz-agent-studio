@@ -1,8 +1,9 @@
-﻿import {
+import {
   Injectable,
   Inject,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { eq, and, isNull, desc } from 'drizzle-orm';
 import { DRIZZLE_TOKEN, type DrizzleDB } from '../../database/database.module';
@@ -15,9 +16,9 @@ import {
   type AgentToolPermission,
 } from '../../database/schema/agents';
 import { createId } from '../../database/utils/id';
-import { CreateAgentDto } from './dto/create-agent.dto';
-import { UpdateAgentDto } from './dto/update-agent.dto';
-import { SetToolPermissionDto } from './dto/tool-permission.dto';
+import type { CreateAgentDto } from './dto/create-agent.dto';
+import type { UpdateAgentDto } from './dto/update-agent.dto';
+import type { SetToolPermissionDto } from './dto/tool-permission.dto';
 import { AGENT_TEMPLATE_DEFAULTS, AVAILABLE_TOOLS } from './agent-templates';
 import { AuditService } from '../../shared/audit/audit.service';
 import { PlanLimitsService } from '../../shared/plans/plan-limits.service';
@@ -71,8 +72,6 @@ export class AgentsService {
         channels: dto.channels ?? [],
         workingHours: dto.workingHours ?? {},
         handoffCriteria: defaults.handoffCriteria,
-        verticalTemplateSlug: dto.verticalTemplateSlug,
-        verticalTemplateVersion: dto.verticalTemplateVersion ?? (dto.verticalTemplateSlug ? '1' : undefined),
         createdByUserId: userId,
         status: 'draft',
       })

@@ -24,7 +24,7 @@ export function normalizeText(raw: string): string {
   return (
     raw
       .normalize('NFC')
-       
+      // eslint-disable-next-line no-control-regex
       .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
       .replace(/\r\n?/g, '\n')
       .replace(/[ \t ]+/g, ' ')

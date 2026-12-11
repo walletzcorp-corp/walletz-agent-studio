@@ -1,4 +1,4 @@
-﻿import {
+import {
   BadRequestException,
   HttpException,
   HttpStatus,
@@ -23,7 +23,7 @@ import { parseRateLimitHeaders } from '../../shared/llm-usage/llm-usage.service'
 import { getAdapter, modelCandidates, PROVIDER_CATALOG, type ProviderInfo } from './llm/provider-catalog';
 import { LlmProviderError, type LlmAdapter } from './llm/llm.types';
 import { embeddingModelId, generateEmbeddings, type EmbeddingPurpose } from './llm/embeddings';
-import { CreateAiConnectionDto, UpdateAiConnectionDto } from './dto/ai-connection.dto';
+import type { CreateAiConnectionDto, UpdateAiConnectionDto } from './dto/ai-connection.dto';
 
 /** Conexão como sai da API: a chave nunca é exposta, só a máscara. */
 export interface AiConnectionView {
