@@ -49,9 +49,18 @@ jobs:
       - run: pnpm test
 
   migrations:
-    name: Migrations (banco limpo)
+    name: Migrations + inicialização da API
     runs-on: ubuntu-latest
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
       postgres:
         image: pgvector/pgvector:pg16
         env:
@@ -83,6 +92,38 @@ jobs:
       - name: Reaplica (deve ser idempotente)
         working-directory: apps/api
         run: NODE_ENV=production MIGRATIONS_DIR=src/database/migrations node dist/database/migrate.js
+      # Typecheck e testes não pegam erro de injeção de dependência do NestJS:
+      # só aparece quando a API inicia. Sobe o dist igual ao container de
+      # produção e exige /api/v1/health 200, senão o deploy não acontece.
+      - name: Inicia a API e checa /health
+        working-directory: apps/api
+        env:
+          NODE_ENV: production
+          PORT: "3001"
+          REDIS_URL: redis://localhost:6379
+          JWT_ACCESS_SECRET: ci_boot_jwt_access_secret
+          JWT_REFRESH_SECRET: ci_boot_jwt_refresh_secret
+          ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        run: |
+          node dist/main.js > /tmp/api-boot.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3001/api/v1/health > /dev/null 2>&1; then
+              echo "API respondeu /api/v1/health em ${i}s"
+              kill "$PID"
+              exit 0
+            fi
+            if ! kill -0 "$PID" 2>/dev/null; then
+              echo "::error::A API encerrou durante a inicialização"
+              cat /tmp/api-boot.log
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "::error::A API não respondeu /api/v1/health em 60s"
+          cat /tmp/api-boot.log
+          kill "$PID" || true
+          exit 1
 
   build:
     name: Build
