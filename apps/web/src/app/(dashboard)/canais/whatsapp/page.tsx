@@ -664,7 +664,7 @@ export default function WhatsappPage() {
             <Plus className="h-4 w-4" /> Adicionar conexão
           </button>
         )}
-        {enabled && !connecting && limit > 0 && accounts.length >= limit && (
+        {enabled && connectStep === 'none' && limit > 0 && accounts.length >= limit && (
           <p className="max-w-xs text-xs text-muted-foreground">
             Limite do plano {plan?.plan.name}: {limit === 1 ? '1 número' : `${limit} números`}. Para conectar outro telefone, desconecte o atual.
           </p>
