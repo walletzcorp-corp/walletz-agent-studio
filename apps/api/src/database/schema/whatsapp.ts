@@ -20,6 +20,8 @@ export const waAccountStatusEnum = pgEnum('wa_account_status', [
   'disconnected',
   'suspended',
   'error',
+  'waiting_qr',
+  'reconnecting',
 ]);
 
 export const waMessageStatusEnum = pgEnum('wa_message_status', [
@@ -41,16 +43,18 @@ export const whatsappAccounts = pgTable(
       .references(() => tenants.id),
     displayName: text('display_name'),
     phoneNumber: text('phone_number'),
-    phoneNumberId: text('phone_number_id').notNull(),
-    wabaId: text('waba_id').notNull(),
-    accessToken: text('access_token').notNull(),
+    provider: text('provider').notNull().default('meta_cloud'),
+    phoneNumberId: text('phone_number_id'),
+    wabaId: text('waba_id'),
+    accessToken: text('access_token'),
     appSecret: text('app_secret'),
-    verifyToken: text('verify_token').notNull(),
+    verifyToken: text('verify_token'),
     webhookUrl: text('webhook_url'),
     status: waAccountStatusEnum('status').notNull().default('pending'),
     qualityRating: text('quality_rating'),
     messagingLimitTier: text('messaging_limit_tier'),
     lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+    encryptedSessionData: text('encrypted_session_data'),
     connectedByUserId: text('connected_by_user_id').references(() => users.id),
     /** Agente que responde neste número. null = primeiro agente publicado do tenant. */
     agentId: text('agent_id').references(() => agents.id),
@@ -62,7 +66,8 @@ export const whatsappAccounts = pgTable(
   },
   (table) => ({
     tenantIdx: index('whatsapp_accounts_tenant_idx').on(table.tenantId),
-    phoneNumberIdIdx: uniqueIndex('whatsapp_accounts_phone_number_id_idx').on(table.phoneNumberId),
+    phoneNumberIdIdx: index('whatsapp_accounts_phone_number_id_idx').on(table.phoneNumberId),
+    providerIdx: index('whatsapp_accounts_provider_idx').on(table.provider),
   }),
 );
 

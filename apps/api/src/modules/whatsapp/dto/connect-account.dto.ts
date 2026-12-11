@@ -107,4 +107,10 @@ export class ConnectWhatsappWebDto {
   @IsOptional()
   @IsString()
   agentId?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  displayName?: string;
 }

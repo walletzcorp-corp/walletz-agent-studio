@@ -92,8 +92,8 @@ export interface WhatsappAccountView {
   tenantId: string;
   displayName: string | null;
   phoneNumber: string | null;
-  phoneNumberId: string;
-  wabaId: string;
+  phoneNumberId: string | null;
+  wabaId: string | null;
   status: WhatsappAccount['status'];
   qualityRating: string | null;
   messagingLimitTier: string | null;
@@ -232,7 +232,7 @@ export class WhatsappService {
     if (account.credentialSource !== 'client') {
       throw new BadRequestException('Este número foi conectado pelo app da Walletz; o webhook já é gerenciado pela plataforma.');
     }
-    return { callbackUrl: this.webhookUrlFor(account.id), verifyToken: account.verifyToken, fields: ['messages'] };
+    return { callbackUrl: this.webhookUrlFor(account.id), verifyToken: account.verifyToken!, fields: ['messages'] };
   }
 
   /** Mensagem de erro legível de uma resposta da Graph API (axios) — NÃO usar em contexto de credenciais. */
@@ -439,7 +439,7 @@ export class WhatsappService {
     await this.assertAccountUsable(tenantId, account.id);
     const accessToken = this.decryptToken(account);
 
-    const subResult = await this.subscribeApp(account.wabaId, accessToken);
+    const subResult = await this.subscribeApp(account.wabaId!, accessToken);
     if (!subResult.success) {
       return { success: false, subscribed: false, subscribedApps: [], error: subResult.error };
     }
@@ -615,8 +615,8 @@ export class WhatsappService {
       appId: dto.appId.trim(),
       appSecret,
       accessToken,
-      wabaId: account.wabaId,
-      phoneNumberId: account.phoneNumberId,
+      wabaId: account.wabaId!,
+      phoneNumberId: account.phoneNumberId!,
     });
     const [updated] = await this.db
       .update(whatsappAccounts)
@@ -630,7 +630,7 @@ export class WhatsappService {
       })
       .where(and(eq(whatsappAccounts.id, accountId), eq(whatsappAccounts.tenantId, tenantId)))
       .returning();
-    await this.subscribeApp(account.wabaId, accessToken);
+    await this.subscribeApp(account.wabaId!, accessToken);
     await this.auditService.log({
       action: 'whatsapp.credentials_updated',
       resourceType: 'whatsapp_account',
@@ -814,8 +814,8 @@ export class WhatsappService {
     const existing = await this.getAccount(tenantId, accountId);
     await this.assertAccountUsable(tenantId, existing.id);
     // Reuse the embedded signup flow — it upserts on phoneNumberId conflict
-    dto.phoneNumberId = dto.phoneNumberId ?? existing.phoneNumberId;
-    dto.wabaId = dto.wabaId ?? existing.wabaId;
+    dto.phoneNumberId = dto.phoneNumberId ?? existing.phoneNumberId!;
+    dto.wabaId = dto.wabaId ?? existing.wabaId!;
     const account = await this.embeddedSignup(dto, tenantId, userId);
 
     await this.auditService.log({
@@ -996,7 +996,7 @@ export class WhatsappService {
 
   /** Returns plaintext access token from stored (encrypted) value. */
   private decryptToken(account: WhatsappAccount): string {
-    return this.encryptionService.tryDecrypt(account.accessToken) ?? account.accessToken;
+    return this.encryptionService.tryDecrypt(account.accessToken!) ?? account.accessToken!;
   }
 
   // ─── Messaging ───────────────────────────────────────────────────────────────
@@ -1594,7 +1594,7 @@ export class WhatsappService {
     const secret = account?.appSecret ? this.encryptionService.tryDecrypt(account.appSecret) : null;
     if (!account || !secret) throw new UnauthorizedException('Webhook desconhecido');
     this.assertSignature(secret, signature, rawBody);
-    await this.dispatchWebhookPayload(payload, account.phoneNumberId);
+    await this.dispatchWebhookPayload(payload, account.phoneNumberId!);
   }
 
   private assertSignature(appSecret: string, signature: string | undefined, rawBody: Buffer): void {
