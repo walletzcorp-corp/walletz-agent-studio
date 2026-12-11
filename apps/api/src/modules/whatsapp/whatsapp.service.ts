@@ -99,7 +99,8 @@ export interface WhatsappAccountView {
   messagingLimitTier: string | null;
   lastSyncedAt: Date | null;
   agentId: string | null;
-  credentialSource: 'client' | 'embedded';
+  credentialSource: 'client' | 'embedded' | 'web';
+  provider: string;
   hasAppSecret: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -212,7 +213,8 @@ export class WhatsappService {
       messagingLimitTier: account.messagingLimitTier,
       lastSyncedAt: account.lastSyncedAt,
       agentId: account.agentId,
-      credentialSource: account.credentialSource === 'client' ? 'client' : 'embedded',
+      credentialSource: account.credentialSource === 'client' ? 'client' : account.credentialSource === 'web' ? 'web' : 'embedded',
+      provider: account.provider ?? 'meta_cloud',
       hasAppSecret: Boolean(account.appSecret),
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
