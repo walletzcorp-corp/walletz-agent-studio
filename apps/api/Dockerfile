@@ -20,7 +20,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm --filter @walletz/api dep
 
 FROM node:24-bookworm-slim AS runner
 ARG META_APP_SECRET
-ENV NODE_ENV=production PORT=3001 META_APP_SECRET=${META_APP_SECRET}
+ENV NODE_ENV=production PORT=3001 META_APP_SECRET=${META_APP_SECRET} WHATSAPP_WEB_ENABLED=true
 WORKDIR /app
 COPY --from=builder --chown=node:node /out ./
 # StorageService grava os arquivos da base de conhecimento em ./uploads
