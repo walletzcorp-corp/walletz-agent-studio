@@ -28,6 +28,7 @@ import { PlansModule } from './shared/plans/plans.module';
 import { AiProvidersModule } from './modules/ai-providers/ai-providers.module';
 import { WebchatModule } from './modules/webchat/webchat.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
+import { MetaSocialModule } from './modules/meta-social/meta-social.module';
 import { AuditModule } from './shared/audit/audit.module';
 import { CryptoModule } from './shared/crypto/crypto.module';
 import { OutboxModule } from './shared/outbox/outbox.module';
@@ -102,6 +103,7 @@ import { anthropicConfig } from './config/anthropic.config';
     ConversationModule,
     ContactModule,
     WhatsappModule,
+    MetaSocialModule,
     CampaignsModule,
     BillingModule,
     CalendarsModule,

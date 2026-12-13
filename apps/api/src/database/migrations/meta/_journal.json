@@ -92,6 +92,13 @@
       "when": 1797638402000,
       "tag": "0012_lab-sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797638403000,
+      "tag": "0013_meta-social-channels",
+      "breakpoints": true
     }
   ]
 }

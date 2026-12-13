@@ -96,7 +96,7 @@ describe('WhatsApp: histórico, atendente e situação de envio (integração co
       new PlanLimitsService(db), webhooks as never, {} as never, {} as never, redis as never,
       { onInbound: () => {} } as never,
     );
-    convs = new ConversationsService(db, webhooks as never, wa);
+    convs = new ConversationsService(db, webhooks as never, wa, {} as never);
   });
 
   afterAll(async () => {
