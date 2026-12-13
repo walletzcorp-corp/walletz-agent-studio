@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { IWhatsAppProvider } from '../interfaces/whatsapp-provider.interface';
-import type { OutgoingChannelMessage, WhatsAppProviderType } from '../../types/provider.types';
+import type { OutgoingChannelMessage, IncomingChannelMessage, WhatsAppProviderType } from '../../types/provider.types';
 
 type BaileysSocket = {
   sendMessage: (jid: string, content: { text: string }) => Promise<unknown>;
@@ -20,6 +20,7 @@ type SessionEntry = {
   state: BaileysAuthState;
   onSessionSaved?: (encryptedJson: string) => Promise<void>;
   status: 'waiting_qr' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+  reconnectCount: number;
 };
 
 @Injectable()
@@ -64,8 +65,16 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
       savedAuthState?: unknown;
       onSessionSaved?: (encryptedJson: string) => Promise<void>;
       encryptFn?: (plain: string) => string;
+      onInbound?: (msg: IncomingChannelMessage) => Promise<void>;
     },
   ): Promise<void> {
+    // If already connected, fire onConnected immediately
+    const existingSession = this.sessions.get(connectionId);
+    if (existingSession?.status === 'connected') {
+      onConnected();
+      return;
+    }
+
     // Lazy-load Baileys to avoid import issues at startup
      
     const { default: makeWASocket, DisconnectReason, useMultiFileAuthState } = require('@whiskeysockets/baileys') as {
@@ -77,22 +86,36 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
     // Use an in-memory auth state if we have saved data, otherwise create fresh
     let authState: BaileysAuthState;
     if (options?.savedAuthState) {
-      authState = await this.buildMemoryAuthState(options.savedAuthState);
+      const saved = options.savedAuthState as Record<string, unknown>;
+      const keysObj = saved['keys'] as Record<string, unknown> | undefined;
+      if (typeof keysObj?.['get'] === 'function') {
+        // Live in-process state (from same-session reconnect after 515) — use directly.
+        // These objects already have proper Baileys methods; re-wrapping through JSON destroys them.
+        authState = { state: saved, saveCreds: () => {} };
+      } else {
+        // Deserialized state from DB (creds+keys as plain JSON, no methods) — rebuild properly.
+        authState = await this.buildMemoryAuthState(options.savedAuthState);
+      }
     } else {
-      // Temp dir for initial QR — session will be saved to DB on connect
+      // Temp dir for initial QR — use a unique dir per session to avoid stale credentials
       const os = await import('os');
       const path = await import('path');
-      const tmpDir = path.join(os.tmpdir(), `walletz-wa-${connectionId}`);
+      const crypto = await import('crypto');
+      const tmpDir = path.join(os.tmpdir(), `walletz-wa-${connectionId}-${crypto.randomBytes(4).toString('hex')}`);
       authState = await useMultiFileAuthState(tmpDir);
     }
 
     const socket = makeWASocket({
       auth: authState.state,
       printQRInTerminal: false,
-      logger: { level: 'silent', trace: () => {}, debug: () => {}, info: () => {}, warn: () => {}, error: () => {}, fatal: () => {}, child: () => ({ level: 'silent', trace: () => {}, debug: () => {}, info: () => {}, warn: () => {}, error: () => {}, fatal: () => {}, child: () => ({}) }) },
-      browser: ['Walletz Agent Studio', 'Chrome', '125.0.0'],
+      logger: this.makeBaileysLogger(),
+      browser: ['WhatsApp Web', 'Chrome', '125.0.0'],
       markOnlineOnConnect: false,
       syncFullHistory: false,
+      connectTimeoutMs: 60_000,
+      keepAliveIntervalMs: 15_000,
+      retryRequestDelayMs: 2_000,
+      qrTimeout: 60_000,
     });
 
     const entry: SessionEntry = {
@@ -101,6 +124,7 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
       state: authState,
       onSessionSaved: options?.onSessionSaved,
       status: 'waiting_qr',
+      reconnectCount: existingSession?.reconnectCount ?? 0,
     };
     this.sessions.set(connectionId, entry);
 
@@ -116,14 +140,22 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
         onQr(qr);
       }
 
+      if (connection === 'connecting') {
+        entry.status = 'connecting';
+        this.logger.log(`WA Web ${connectionId} connecting (QR scanned, awaiting handshake)`);
+      }
+
       if (connection === 'open') {
         entry.status = 'connected';
+        entry.reconnectCount = 0;
         this.logger.log(`WA Web connected: ${connectionId}`);
 
-        // Persist session
+        // Persist session — serialize only creds (keys have non-serializable methods).
+        // On restore, Baileys re-establishes Signal keys via handshake using valid creds.
         if (entry.onSessionSaved) {
           try {
-            const authJson = JSON.stringify(authState.state);
+            const state = authState.state as { creds: unknown };
+            const authJson = JSON.stringify({ creds: state.creds });
             const toEncrypt = options?.encryptFn ? options.encryptFn(authJson) : authJson;
             await entry.onSessionSaved(toEncrypt);
           } catch (err) {
@@ -137,16 +169,30 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
       if (connection === 'close') {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-        this.logger.warn(`WA Web ${connectionId} closed statusCode=${statusCode} reconnect=${shouldReconnect}`);
+        this.logger.warn(`WA Web ${connectionId} closed statusCode=${statusCode} reconnect=${shouldReconnect} prevStatus=${entry.status}`);
 
         if (shouldReconnect) {
+          entry.reconnectCount += 1;
+          // After 5 failed reconnects without ever reaching 'connected', treat as bad session
+          if (entry.reconnectCount > 5 && entry.status !== 'connected') {
+            entry.status = 'error';
+            this.sessions.delete(connectionId);
+            onError(new Error('WhatsApp session could not be restored — QR scan required'));
+            return;
+          }
           entry.status = 'reconnecting';
-          // Delay and attempt reconnect
+          // After QR scan, WhatsApp sends 515 (restartRequired) before firing 'open'.
+          // creds.update fires BEFORE this close event, so authState.state already holds
+          // the scan credentials. Pass them so the reconnect skips QR and goes straight to open.
+          const credentialsSnapshot = authState.state;
           setTimeout(() => {
             if (this.sessions.has(connectionId)) {
-              void this.requestQr(connectionId, onQr, onConnected, onError, options);
+              void this.requestQr(connectionId, onQr, onConnected, onError, {
+                ...options,
+                savedAuthState: credentialsSnapshot,
+              });
             }
-          }, 5000);
+          }, 3_000);
         } else {
           // Logged out — session is dead
           entry.status = 'error';
@@ -160,7 +206,8 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
       authState.saveCreds();
       if (entry.onSessionSaved && entry.status === 'connected') {
         try {
-          const authJson = JSON.stringify(authState.state);
+          const state = authState.state as { creds: unknown };
+          const authJson = JSON.stringify({ creds: state.creds });
           const toEncrypt = options?.encryptFn ? options.encryptFn(authJson) : authJson;
           await entry.onSessionSaved(toEncrypt);
         } catch (err) {
@@ -168,23 +215,119 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
         }
       }
     });
+
+    if (options?.onInbound) {
+      const onInbound = options.onInbound;
+      socket.ev.on('messages.upsert', async (upsert: unknown) => {
+        const { messages, type } = upsert as { messages: unknown[]; type: string };
+        if (type !== 'notify') return;
+        for (const raw of messages) {
+          const m = raw as {
+            key?: { id?: string; remoteJid?: string; fromMe?: boolean };
+            message?: { conversation?: string; extendedTextMessage?: { text?: string } };
+            messageTimestamp?: number | { low?: number };
+          };
+          if (m.key?.fromMe) continue; // skip our own echoed messages
+          const jid = m.key?.remoteJid ?? '';
+          if (!jid) continue;
+          // skip groups, newsletters, broadcasts and status updates
+          if (jid.endsWith('@g.us') || jid.endsWith('@newsletter') || jid.endsWith('@broadcast') || jid === 'status@broadcast') continue;
+          const text = m.message?.conversation
+            ?? m.message?.extendedTextMessage?.text
+            ?? '';
+          // Log the message type for debugging non-text messages
+          const msgTypes = m.message ? Object.keys(m.message).join(',') : 'none';
+          if (!text) {
+            this.logger.debug(`WA Web skipping empty-text message from=${jid} types=${msgTypes} msgId=${m.key?.id}`);
+            continue;
+          }
+          const ts = typeof m.messageTimestamp === 'number'
+            ? m.messageTimestamp
+            : (m.messageTimestamp?.low ?? Math.floor(Date.now() / 1000));
+          const inbound: IncomingChannelMessage = {
+            id: m.key?.id ?? `wa-${Date.now()}`,
+            provider: 'whatsapp_web',
+            tenantId: '',  // filled by routeInboundFromGateway via account lookup
+            connectionId,
+            from: jid,
+            to: connectionId,
+            type: 'text',
+            text,
+            timestamp: new Date(ts * 1000),
+          };
+          this.logger.log(`WA Web inbound from=${inbound.from} msgId=${inbound.id} text="${text.substring(0,50)}"`);
+          try { await onInbound(inbound); } catch (err) { this.logger.error(`Inbound handler error: ${err}`); }
+        }
+      });
+    }
   }
 
   getStatus(connectionId: string): 'waiting_qr' | 'connecting' | 'connected' | 'reconnecting' | 'error' | 'disconnected' {
     return this.sessions.get(connectionId)?.status ?? 'disconnected';
   }
 
+  private makeBaileysLogger(): unknown {
+    // Returns a fully-recursive logger that proxies warn/error to NestJS logger
+    // Baileys calls child() at multiple levels — returning {} causes silent crashes
+    const parentLogger = this.logger;
+    const make = (): unknown => ({
+      level: 'warn',
+      trace: () => {}, debug: () => {}, info: () => {},
+      warn: (...args: unknown[]) => parentLogger.warn(`[Baileys] ${args.join(' ')}`),
+      error: (...args: unknown[]) => parentLogger.error(`[Baileys] ${args.join(' ')}`),
+      fatal: (...args: unknown[]) => parentLogger.error(`[Baileys FATAL] ${args.join(' ')}`),
+      child: make,
+    });
+    return make();
+  }
+
   private toJid(phone: string): string {
+    // If already a full JID (contains @), use it directly
+    if (phone.includes('@')) return phone;
     const digits = phone.replace(/\D/g, '');
     return `${digits}@s.whatsapp.net`;
   }
 
   private async buildMemoryAuthState(savedState: unknown): Promise<BaileysAuthState> {
-    // Build a Baileys-compatible in-memory auth state from persisted JSON
-    const state = typeof savedState === 'string' ? JSON.parse(savedState) : savedState;
+    // Baileys auth state contains:
+    //   creds - credentials (serializable)
+    //   keys  - SignalKeyStore with async get/set (NOT serializable via JSON)
+    //
+    // JSON.stringify drops the methods on keys, turning it into {}.
+    // Fix: deserialize only creds, build a fresh in-memory key store.
+    // Baileys re-establishes Signal session keys via handshake using valid creds.
+    const reviver = (_: string, v: unknown) => {
+      if (v && typeof v === 'object' && (v as Record<string, unknown>)['type'] === 'Buffer' && Array.isArray((v as Record<string, unknown>)['data'])) {
+        return Buffer.from((v as { data: number[] }).data);
+      }
+      return v;
+    };
+    const json = typeof savedState === 'string' ? savedState : JSON.stringify(savedState);
+    const parsed = JSON.parse(json, reviver) as { creds?: unknown; keys?: Record<string, Record<string, unknown>> };
+
+    // Seed the key store from any persisted key data (may be empty after first restore)
+    const keyStore: Record<string, Record<string, unknown>> = parsed.keys ?? {};
+
+    const keys = {
+      get: async (type: string, ids: string[]) => {
+        const result: Record<string, unknown> = {};
+        for (const id of ids) result[id] = keyStore[type]?.[id];
+        return result;
+      },
+      set: async (data: Record<string, Record<string, unknown>>) => {
+        for (const [type, entries] of Object.entries(data)) {
+          keyStore[type] = keyStore[type] ?? {};
+          for (const [id, value] of Object.entries(entries)) {
+            if (value !== null && value !== undefined) keyStore[type][id] = value;
+            else delete keyStore[type][id];
+          }
+        }
+      },
+    };
+
     return {
-      state,
-      saveCreds: () => { /* handled via creds.update event */ },
+      state: { creds: parsed.creds, keys },
+      saveCreds: () => { /* Baileys mutates state.creds in place; captured via creds.update */ },
     };
   }
 }

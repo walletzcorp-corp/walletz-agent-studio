@@ -426,7 +426,7 @@ function AccountCard({
     es.addEventListener('qr', (e) => {
       const parsed = JSON.parse((e as MessageEvent<string>).data) as { data: string };
       setQrData(parsed.data);
-      void renderQrCanvas(parsed.data, `qr-canvas-${account.id}`);
+      // renderQrCanvas is called via useEffect after React renders the canvas element
     });
     es.addEventListener('connected', () => {
       setQrStatus('connected');
@@ -434,7 +434,14 @@ function AccountCard({
       setTimeout(() => { setShowingQr(false); onChanged(); }, 1500);
     });
     es.addEventListener('error', (e) => {
-      const parsed = JSON.parse((e as MessageEvent<string>).data) as { data: string };
+      const rawData = (e as MessageEvent<string>).data;
+      if (!rawData) {
+        setQrStatus('error');
+        setQrError('Conexão perdida. Feche e tente novamente.');
+        es.close();
+        return;
+      }
+      const parsed = JSON.parse(rawData) as { data: string };
       setQrStatus('error');
       setQrError(parsed.data);
       es.close();
@@ -450,6 +457,13 @@ function AccountCard({
   };
 
   useEffect(() => () => { qrEsRef.current?.close(); }, []);
+
+  // Draw QR canvas after React renders the canvas element
+  useEffect(() => {
+    if (qrData && showingQr) {
+      void renderQrCanvas(qrData, `qr-canvas-${account.id}`);
+    }
+  }, [qrData, showingQr, account.id]);
 
   const run = async (fn: () => Promise<string | void>) => {
     setBusy(true);

@@ -1,7 +1,7 @@
 import {
   Injectable, Inject, Logger, NotFoundException,
   BadRequestException, ConflictException, UnauthorizedException,
-  UnprocessableEntityException, BadGatewayException,
+  UnprocessableEntityException, BadGatewayException, OnModuleInit,
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
@@ -129,7 +129,7 @@ function isOptOutMessage(text: string): boolean {
 }
 
 @Injectable()
-export class WhatsappService {
+export class WhatsappService implements OnModuleInit {
   private readonly logger = new Logger(WhatsappService.name);
 
   constructor(
@@ -146,6 +146,62 @@ export class WhatsappService {
     private readonly gateway: WhatsAppGatewayService,
   ) {
     this.gateway.onInbound((msg) => this.routeInboundFromGateway(msg));
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (!FEATURE_FLAGS.WHATSAPP_WEB_ENABLED()) return;
+    // Reconnect all whatsapp_web accounts that were connected before restart
+    const connected = await this.db
+      .select()
+      .from(whatsappAccounts)
+      .where(and(
+        eq(whatsappAccounts.provider, 'whatsapp_web'),
+        eq(whatsappAccounts.status, 'connected'),
+        isNull(whatsappAccounts.deletedAt),
+      ));
+    for (const account of connected) {
+      this.logger.log(`Restoring WA Web session for account ${account.id}`);
+      void this.restoreWhatsAppWebSession(account).catch((err) =>
+        this.logger.error(`Failed to restore WA Web session ${account.id}: ${err}`),
+      );
+    }
+  }
+
+  private async restoreWhatsAppWebSession(account: WhatsappAccount): Promise<void> {
+    const webProvider = this.gateway.getWhatsAppWebProvider();
+    const savedState = account.encryptedSessionData
+      ? this.encryptionService.tryDecrypt(account.encryptedSessionData)
+      : undefined;
+    if (!savedState) {
+      await this.db.update(whatsappAccounts)
+        .set({ status: 'waiting_qr', updatedAt: new Date() })
+        .where(eq(whatsappAccounts.id, account.id));
+      return;
+    }
+    const parsedState = JSON.parse(savedState);
+    await webProvider.requestQr(
+      account.id,
+      () => { /* QR during restore means session expired — update status */ },
+      async () => {
+        this.logger.log(`WA Web session restored: ${account.id}`);
+      },
+      async (err) => {
+        this.logger.warn(`WA Web session restore failed ${account.id}: ${err.message}`);
+        await this.db.update(whatsappAccounts)
+          .set({ status: 'waiting_qr', updatedAt: new Date() })
+          .where(eq(whatsappAccounts.id, account.id));
+      },
+      {
+        savedAuthState: parsedState,
+        onSessionSaved: async (encryptedJson) => {
+          await this.db.update(whatsappAccounts)
+            .set({ encryptedSessionData: this.encryptionService.encrypt(encryptedJson), updatedAt: new Date() })
+            .where(eq(whatsappAccounts.id, account.id));
+        },
+        encryptFn: (plain) => plain,
+        onInbound: (msg) => this.gateway.routeInbound(msg),
+      },
+    );
   }
 
   /** WhatsApp oficial só nos planos que o incluem, até o limite de números. */
@@ -934,6 +990,7 @@ export class WhatsappService {
             .where(and(eq(whatsappAccounts.id, accountId), eq(whatsappAccounts.tenantId, tenantId)));
         },
         encryptFn: (plain) => plain,
+        onInbound: (msg) => this.gateway.routeInbound(msg),
       },
     );
   }
@@ -1042,25 +1099,35 @@ export class WhatsappService {
       idempotencyKey,
     });
 
-    const bearerToken = this.decryptToken(account);
-
     try {
-      const resp = await firstValueFrom(
-        this.httpService.post(
-          `${META_GRAPH_URL}/${account.phoneNumberId}/messages`,
-          {
-            messaging_product: 'whatsapp',
-            recipient_type: 'individual',
-            to: dto.to,
-            type: 'text',
-            text: { preview_url: false, body: dto.text },
-          },
-          { headers: { Authorization: `Bearer ${bearerToken}` } },
-        ),
-      );
+      let providerMsgId: string;
 
-      const data = resp.data as { messages?: Array<{ id: string }> };
-      const providerMsgId = data.messages?.[0]?.id ?? '';
+      if (account.provider === 'whatsapp_web') {
+        providerMsgId = await this.gateway.send('whatsapp_web', {
+          connectionId: account.id,
+          recipient: dto.to.replace(/^\+/, ''),
+          type: 'text',
+          content: { text: dto.text },
+          idempotencyKey,
+        });
+      } else {
+        const bearerToken = this.decryptToken(account);
+        const resp = await firstValueFrom(
+          this.httpService.post(
+            `${META_GRAPH_URL}/${account.phoneNumberId}/messages`,
+            {
+              messaging_product: 'whatsapp',
+              recipient_type: 'individual',
+              to: dto.to,
+              type: 'text',
+              text: { preview_url: false, body: dto.text },
+            },
+            { headers: { Authorization: `Bearer ${bearerToken}` } },
+          ),
+        );
+        const data = resp.data as { messages?: Array<{ id: string }> };
+        providerMsgId = data.messages?.[0]?.id ?? '';
+      }
 
       await this.db
         .update(whatsappMessageLogs)
@@ -1074,7 +1141,6 @@ export class WhatsappService {
         .update(whatsappMessageLogs)
         .set({ status: 'failed', errorMessage: msg, failedAt: new Date() })
         .where(eq(whatsappMessageLogs.id, logId));
-      // Detect expired/invalid token and mark account for reconnection
       await this.handleApiError(err, account.id, tenantId);
       throw new BadRequestException(`Falha ao enviar mensagem: ${msg}`);
     }
@@ -1171,6 +1237,16 @@ export class WhatsappService {
 
   /** Envia texto pela Cloud API e devolve o ID da mensagem na Meta. */
   private async postText(account: WhatsappAccount, to: string, body: string): Promise<string> {
+    if (account.provider === 'whatsapp_web') {
+      return this.gateway.send('whatsapp_web', {
+        connectionId: account.id,
+        recipient: to.replace(/^\+/, ''),
+        type: 'text',
+        content: { text: body },
+        idempotencyKey: `${account.id}-${Date.now()}`,
+      });
+    }
+
     const resp = await firstValueFrom(
       this.httpService.post(
         `${META_GRAPH_URL}/${account.phoneNumberId}/messages`,
@@ -1676,11 +1752,21 @@ export class WhatsappService {
   ): Promise<void> {
     if (!phoneNumberId) return;
 
-    const [account] = await this.db
+    // For meta_cloud accounts, phoneNumberId is the Meta phone number ID.
+    // For whatsapp_web accounts, phoneNumberId is the account UUID (from routeInboundFromGateway fallback).
+    const [byPhoneNumId] = await this.db
       .select()
       .from(whatsappAccounts)
-      .where(eq(whatsappAccounts.phoneNumberId, phoneNumberId))
+      .where(and(eq(whatsappAccounts.phoneNumberId, phoneNumberId), isNull(whatsappAccounts.deletedAt)))
       .limit(1);
+
+    const [byAccountId] = byPhoneNumId ? [byPhoneNumId] : await this.db
+      .select()
+      .from(whatsappAccounts)
+      .where(and(eq(whatsappAccounts.id, phoneNumberId), isNull(whatsappAccounts.deletedAt)))
+      .limit(1);
+
+    const account = byPhoneNumId ?? byAccountId;
 
     if (!account || account.deletedAt) {
       this.logger.warn(`No account found for phoneNumberId: ${phoneNumberId}`);
@@ -2078,23 +2164,8 @@ export class WhatsappService {
       idempotencyKey,
     });
 
-    const bearerToken = this.decryptToken(account);
     try {
-      const resp = await firstValueFrom(
-        this.httpService.post(
-          `${META_GRAPH_URL}/${account.phoneNumberId}/messages`,
-          {
-            messaging_product: 'whatsapp',
-            recipient_type: 'individual',
-            to,
-            type: 'text',
-            text: { preview_url: false, body: text },
-          },
-          { headers: { Authorization: `Bearer ${bearerToken}` } },
-        ),
-      );
-      const data = resp.data as { messages?: Array<{ id: string }> };
-      const providerMsgId = data.messages?.[0]?.id ?? '';
+      const providerMsgId = await this.postText(account, to, text);
       await this.db
         .update(whatsappMessageLogs)
         .set({ status: 'sent', providerMessageId: providerMsgId, sentAt: new Date() })
