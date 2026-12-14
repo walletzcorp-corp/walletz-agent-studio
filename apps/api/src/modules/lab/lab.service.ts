@@ -294,6 +294,18 @@ export class LabService {
         totalOutputTokens += turn.outputTokens;
       }
 
+      // Guard: if scheduling is active and the response claims success (meeting created/scheduled)
+      // but create_meeting was never actually called, the LLM hallucinated — override with honest error.
+      const claimsSuccess = /reuni[aã]o criada|agendad[ao]|criado com sucesso|marcad[ao]|✅|🎉.*reuni/i.test(turn.text ?? '');
+      const createMeetingCalled = toolCallsExecuted.includes('create_meeting');
+      if (schedulingEnabled && claimsSuccess && !createMeetingCalled) {
+        this.logger.error(`Hallucination guard triggered: LLM claimed meeting creation without calling create_meeting (trace ${traceId})`);
+        turn = {
+          ...turn,
+          text: 'Desculpe, ocorreu um erro interno ao processar o agendamento. A reunião **não foi criada**. Por favor, tente novamente dizendo "Confirma o agendamento".',
+        };
+      }
+
       await this.llmUsage.recordUsage({
         tenantId,
         agentId: dto.agentId,
@@ -366,7 +378,7 @@ Você pode agendar reuniões reais usando as ferramentas disponíveis. Siga SEMP
 
 3. **Consultar disponibilidade REAL**: Use a ferramenta \`get_availability\` para obter horários reais. NUNCA invente horários.
 
-4. **Confirmar antes de criar**: Ofereça opções (máx. 4-5) e aguarde o cliente escolher. Só chame \`create_meeting\` após confirmação explícita. **NUNCA** diga que a reunião foi criada sem ter chamado a ferramenta \`create_meeting\` e recebido uma resposta de sucesso (sem campo \`error\` ou \`__status: TOOL_FAILED\`).
+4. **Confirmar antes de criar — REGRA ABSOLUTA**: Ofereça opções (máx. 4-5) e aguarde o cliente escolher. Quando o cliente confirmar o agendamento, sua **ÚNICA ação obrigatória** é chamar \`create_meeting\` imediatamente. **JAMAIS** escreva texto de resposta afirmando que a reunião foi criada antes de ter recebido o resultado da ferramenta. O sistema detecta e rejeita automaticamente qualquer resposta de sucesso que não tenha sido precedida por uma chamada real a \`create_meeting\`. Use os dados EXATOS retornados pela ferramenta, nunca dados inventados.
 
 5. **Verificação de double-booking**: O sistema verifica automaticamente se o slot ainda está livre. Se ocupado, ofereça alternativa.
 
