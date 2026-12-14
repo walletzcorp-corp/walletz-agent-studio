@@ -12,6 +12,8 @@ type BaileysSocket = {
 type BaileysAuthState = {
   state: unknown;
   saveCreds: () => void;
+  /** Returns a snapshot of the in-memory key store for serialization. */
+  getKeysSnapshot?: () => Record<string, Record<string, unknown>>;
 };
 
 type SessionEntry = {
@@ -77,13 +79,13 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
 
     // Lazy-load Baileys to avoid import issues at startup
      
-    const { default: makeWASocket, DisconnectReason, useMultiFileAuthState } = require('@whiskeysockets/baileys') as {
+    const { default: makeWASocket, DisconnectReason } = require('@whiskeysockets/baileys') as {
       default: (opts: unknown) => BaileysSocket;
       DisconnectReason: Record<string, number>;
-      useMultiFileAuthState: (dir: string) => Promise<BaileysAuthState>;
     };
 
-    // Use an in-memory auth state if we have saved data, otherwise create fresh
+    // Always use in-memory auth state so Signal keys can be serialized to DB.
+    // useMultiFileAuthState (filesystem) loses keys on container restart.
     let authState: BaileysAuthState;
     if (options?.savedAuthState) {
       const saved = options.savedAuthState as Record<string, unknown>;
@@ -97,12 +99,8 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
         authState = await this.buildMemoryAuthState(options.savedAuthState);
       }
     } else {
-      // Temp dir for initial QR — use a unique dir per session to avoid stale credentials
-      const os = await import('os');
-      const path = await import('path');
-      const crypto = await import('crypto');
-      const tmpDir = path.join(os.tmpdir(), `walletz-wa-${connectionId}-${crypto.randomBytes(4).toString('hex')}`);
-      authState = await useMultiFileAuthState(tmpDir);
+      // No saved state → build blank in-memory state with fresh creds (triggers QR).
+      authState = await this.buildMemoryAuthState(null);
     }
 
     const socket = makeWASocket({
@@ -150,12 +148,14 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
         entry.reconnectCount = 0;
         this.logger.log(`WA Web connected: ${connectionId}`);
 
-        // Persist session — serialize only creds (keys have non-serializable methods).
-        // On restore, Baileys re-establishes Signal keys via handshake using valid creds.
+        // Persist session — serialize creds AND Signal keys so the session survives restarts.
+        // Saving only creds (prior behavior) left keys empty on restore, causing WhatsApp to
+        // expire the session and require a new QR scan.
         if (entry.onSessionSaved) {
           try {
             const state = authState.state as { creds: unknown };
-            const authJson = JSON.stringify({ creds: state.creds });
+            const keysSnapshot = authState.getKeysSnapshot?.() ?? {};
+            const authJson = JSON.stringify({ creds: state.creds, keys: keysSnapshot });
             const toEncrypt = options?.encryptFn ? options.encryptFn(authJson) : authJson;
             await entry.onSessionSaved(toEncrypt);
           } catch (err) {
@@ -207,7 +207,8 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
       if (entry.onSessionSaved && entry.status === 'connected') {
         try {
           const state = authState.state as { creds: unknown };
-          const authJson = JSON.stringify({ creds: state.creds });
+          const keysSnapshot = authState.getKeysSnapshot?.() ?? {};
+          const authJson = JSON.stringify({ creds: state.creds, keys: keysSnapshot });
           const toEncrypt = options?.encryptFn ? options.encryptFn(authJson) : authJson;
           await entry.onSessionSaved(toEncrypt);
         } catch (err) {
@@ -289,23 +290,29 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
   }
 
   private async buildMemoryAuthState(savedState: unknown): Promise<BaileysAuthState> {
-    // Baileys auth state contains:
-    //   creds - credentials (serializable)
-    //   keys  - SignalKeyStore with async get/set (NOT serializable via JSON)
-    //
-    // JSON.stringify drops the methods on keys, turning it into {}.
-    // Fix: deserialize only creds, build a fresh in-memory key store.
-    // Baileys re-establishes Signal session keys via handshake using valid creds.
+    // Baileys auth state: creds (serializable) + keys (SignalKeyStore with async get/set).
+    // We persist BOTH so the session survives container restarts without requiring a new QR scan.
     const reviver = (_: string, v: unknown) => {
       if (v && typeof v === 'object' && (v as Record<string, unknown>)['type'] === 'Buffer' && Array.isArray((v as Record<string, unknown>)['data'])) {
         return Buffer.from((v as { data: number[] }).data);
       }
       return v;
     };
-    const json = typeof savedState === 'string' ? savedState : JSON.stringify(savedState);
-    const parsed = JSON.parse(json, reviver) as { creds?: unknown; keys?: Record<string, Record<string, unknown>> };
 
-    // Seed the key store from any persisted key data (may be empty after first restore)
+    let parsed: { creds?: unknown; keys?: Record<string, Record<string, unknown>> } = {};
+    if (savedState !== null && savedState !== undefined) {
+      const json = typeof savedState === 'string' ? savedState : JSON.stringify(savedState);
+      parsed = JSON.parse(json, reviver) as typeof parsed;
+    }
+
+    // For a fresh session (no saved state), generate new Baileys credentials — this triggers QR.
+    let creds = parsed.creds;
+    if (!creds) {
+      const { initAuthCreds } = require('@whiskeysockets/baileys') as { initAuthCreds: () => unknown };
+      creds = initAuthCreds();
+    }
+
+    // Seed the key store from persisted key data, or start empty for a fresh session.
     const keyStore: Record<string, Record<string, unknown>> = parsed.keys ?? {};
 
     const keys = {
@@ -326,8 +333,9 @@ export class WhatsAppWebProvider implements IWhatsAppProvider {
     };
 
     return {
-      state: { creds: parsed.creds, keys },
+      state: { creds, keys },
       saveCreds: () => { /* Baileys mutates state.creds in place; captured via creds.update */ },
+      getKeysSnapshot: () => JSON.parse(JSON.stringify(keyStore)) as Record<string, Record<string, unknown>>,
     };
   }
 }
