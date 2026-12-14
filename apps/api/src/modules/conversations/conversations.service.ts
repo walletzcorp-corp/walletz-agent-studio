@@ -4,6 +4,7 @@ import { DRIZZLE_TOKEN, type DrizzleDB } from '../../database/database.module';
 import { conversations, messages, humanHandoffs } from '../../database/schema/conversations';
 import { WebhooksService } from '../webhooks/webhooks.service';
 import { WhatsappService } from '../whatsapp/whatsapp.service';
+import { MetaSocialService } from '../meta-social/meta-social.service';
 
 @Injectable()
 export class ConversationsService {
@@ -11,6 +12,7 @@ export class ConversationsService {
     @Inject(DRIZZLE_TOKEN) private readonly db: DrizzleDB,
     private readonly webhooks: WebhooksService,
     private readonly whatsapp: WhatsappService,
+    private readonly metaSocial: MetaSocialService,
   ) {}
 
   async listConversations(
@@ -78,6 +80,10 @@ export class ConversationsService {
   ) {
     const conv = await this.getConversation(tenantId, conversationId);
     if (conv.channel === 'whatsapp') return this.whatsapp.sendHumanReply(tenantId, conversationId, text, userId);
+
+    if (conv.channel === 'instagram' || conv.channel === 'facebook') {
+      return this.metaSocial.sendHumanReply(tenantId, conversationId, conv.channel, text, userId);
+    }
 
     const [msg] = await this.db
       .insert(messages)

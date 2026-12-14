@@ -8,6 +8,7 @@ import {
   Users, Megaphone, Calendar, BarChart3, Settings,
   Smartphone, GraduationCap, Puzzle, DollarSign,
   CreditCard, Brain, ChevronRight, Sparkles, HelpCircle, Globe,
+  Instagram, Facebook,
 } from 'lucide-react';
 import { WalletzMark } from './walletz-logo';
 
@@ -52,9 +53,11 @@ const NAV_SECTIONS: NavSection[] = [
   {
     label: 'Canais',
     items: [
-      { href: '/canais/whatsapp', label: 'WhatsApp',    icon: Smartphone },
-      { href: '/canais/webchat',  label: 'Webchat',     icon: Globe },
-      { href: '/integracoes',     label: 'Integrações', icon: Puzzle },
+      { href: '/canais/whatsapp',   label: 'WhatsApp',   icon: Smartphone },
+      { href: '/canais/instagram',  label: 'Instagram',  icon: Instagram },
+      { href: '/canais/facebook',   label: 'Facebook',   icon: Facebook },
+      { href: '/canais/webchat',    label: 'Webchat',    icon: Globe },
+      { href: '/integracoes',       label: 'Integrações', icon: Puzzle },
     ],
   },
   {
