@@ -54,6 +54,10 @@ jobs:
           cache-to: type=gha,mode=max,scope=api
           build-args: |
             META_APP_SECRET=${{ secrets.META_APP_SECRET }}
+            MICROSOFT_OAUTH_CLIENT_ID=${{ secrets.MICROSOFT_OAUTH_CLIENT_ID }}
+            MICROSOFT_OAUTH_CLIENT_SECRET=${{ secrets.MICROSOFT_OAUTH_CLIENT_SECRET }}
+            MICROSOFT_OAUTH_TENANT_ID=common
+            MICROSOFT_OAUTH_REDIRECT_URI=https://walletzcorp.com/agent-studio/api/v1/tenants/callback/microsoft
       - name: Web
         uses: docker/build-push-action@v7
         with:
