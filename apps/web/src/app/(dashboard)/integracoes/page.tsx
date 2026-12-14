@@ -19,6 +19,7 @@ import {
   type AiConnection, type PlanFeatureKey, type TenantPlanSummary,
 } from '../../../lib/studio-api';
 import { whatsappApi, type WhatsappAccount } from '../../../lib/whatsapp-api';
+import { metaSocialApi, type MetaSocialAccount } from '../../../lib/meta-social-api';
 
 /* ── Types ── */
 type IntegrationStatus = 'connected' | 'disconnected' | 'error' | 'warning' | 'pending' | 'reauth' | 'coming_soon' | 'not_in_plan';
@@ -110,6 +111,8 @@ interface StudioData {
   plan: TenantPlanSummary | null;
   ai: AiConnection[];
   whatsapp: WhatsappAccount[];
+  instagram: MetaSocialAccount[];
+  facebook: MetaSocialAccount[];
   widgets: number;
   webhooks: number;
 }
@@ -127,6 +130,15 @@ const AI_CARDS: Array<{ id: AiConnection['provider']; name: string; iconBg: stri
   { id: 'gemini', name: 'Google Gemini', iconBg: 'bg-[#4285F4]/10 text-[#4285F4]' },
   { id: 'openrouter', name: 'OpenRouter', iconBg: 'bg-[#6366F1]/10 text-[#6366F1]' },
 ];
+
+function metaSocialStatus(accounts: MetaSocialAccount[]): IntegrationStatus {
+  const connected = accounts.find(a => a.status === 'connected');
+  if (connected) return 'connected';
+  if (accounts.some(a => a.status === 'token_expired')) return 'reauth';
+  if (accounts.some(a => a.status === 'error')) return 'error';
+  if (accounts.length > 0) return 'warning';
+  return 'disconnected';
+}
 
 function buildIntegrations(
   calConnections: { id: string; provider: string; email: string; syncStatus: string; lastSyncAt: string | null }[],
@@ -261,22 +273,26 @@ function buildIntegrations(
       name: 'Facebook',
       description: 'Conecte sua página do Facebook para receber e responder mensagens pelo Messenger.',
       category: ['meta', 'social'],
-      status: 'coming_soon',
-      provider: 'Meta',
+      status: metaSocialStatus(data.facebook),
+      provider: 'Meta · Facebook Messenger Platform',
       icon: (
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="#1877F2">
           <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
         </svg>
       ),
       iconBg: 'bg-[#1877F2]/10',
+      href: '/canais/facebook',
+      meta: data.facebook.find(a => a.status === 'connected')?.accountName
+        ? { email: data.facebook.find(a => a.status === 'connected')!.accountName ?? '' }
+        : undefined,
     },
     {
       id: 'instagram',
       name: 'Instagram',
       description: 'Responda DMs do Instagram automaticamente com seus agentes.',
       category: ['meta', 'social'],
-      status: 'coming_soon',
-      provider: 'Meta',
+      status: metaSocialStatus(data.instagram),
+      provider: 'Meta · Instagram Messaging API',
       icon: (
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="url(#igGrad)">
           <defs>
@@ -290,6 +306,10 @@ function buildIntegrations(
         </svg>
       ),
       iconBg: 'bg-pink-500/10',
+      href: '/canais/instagram',
+      meta: data.instagram.find(a => a.status === 'connected')?.username
+        ? { email: `@${data.instagram.find(a => a.status === 'connected')!.username ?? ''}` }
+        : undefined,
     },
     {
       id: 'linkedin',
@@ -374,7 +394,7 @@ export default function IntegracoesPage() {
   const [category, setCategory] = useState<IntegrationCategory>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'connected' | 'disconnected' | 'error'>('all');
 
-  const [studio, setStudio] = useState<StudioData>({ plan: null, ai: [], whatsapp: [], widgets: 0, webhooks: 0 });
+  const [studio, setStudio] = useState<StudioData>({ plan: null, ai: [], whatsapp: [], instagram: [], facebook: [], widgets: 0, webhooks: 0 });
 
   useEffect(() => {
     if (!tenantId) return;
@@ -385,8 +405,10 @@ export default function IntegracoesPage() {
       safe(whatsappApi.listAccounts(tenantId), [] as WhatsappAccount[]),
       safe(webchatApi.list(tenantId), [] as unknown[]),
       safe(webhooksApi.list(tenantId), [] as unknown[]),
-    ]).then(([plan, ai, whatsapp, widgets, webhooks]) =>
-      setStudio({ plan, ai, whatsapp, widgets: widgets.length, webhooks: webhooks.length }),
+      metaSocialApi.listInstagram(tenantId).then((r: { data: MetaSocialAccount[] }) => r.data).catch(() => [] as MetaSocialAccount[]),
+      metaSocialApi.listFacebook(tenantId).then((r: { data: MetaSocialAccount[] }) => r.data).catch(() => [] as MetaSocialAccount[]),
+    ]).then(([plan, ai, whatsapp, widgets, webhooks, instagram, facebook]) =>
+      setStudio({ plan, ai, whatsapp, instagram: instagram as MetaSocialAccount[], facebook: facebook as MetaSocialAccount[], widgets: (widgets as unknown[]).length, webhooks: (webhooks as unknown[]).length }),
     );
   }, [tenantId]);
 
