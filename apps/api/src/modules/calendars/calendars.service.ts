@@ -928,15 +928,48 @@ export class CalendarsService {
           });
           return { id: ev.id, meetUrl: ev.hangoutLink ?? ev.htmlLink };
         }
-        const ev = await this.microsoftService.createEvent(token, {
-          subject: params.summary,
-          body: params.description,
-          start: params.start,
-          end: params.end,
-          attendeeEmails: params.attendeeEmails ?? [],
-          addTeams: params.addTeams ?? false,
-        });
-        return { id: ev.id, meetUrl: ev.onlineMeeting?.joinUrl ?? ev.webLink };
+        // If Teams meeting creation fails (not all tenants have Teams), fall back to plain event.
+        let ev: Awaited<ReturnType<typeof this.microsoftService.createEvent>>;
+        if (params.addTeams) {
+          try {
+            ev = await this.microsoftService.createEvent(token, {
+              subject: params.summary,
+              body: params.description,
+              start: params.start,
+              end: params.end,
+              attendeeEmails: params.attendeeEmails ?? [],
+              addTeams: true,
+            });
+          } catch (teamsErr) {
+            if (teamsErr instanceof CalendarProviderError && (teamsErr.kind === 'rejected' || teamsErr.kind === 'unavailable')) {
+              this.logger.warn(`Teams meeting creation failed (${teamsErr.message}), retrying as plain event`);
+              ev = await this.microsoftService.createEvent(token, {
+                subject: params.summary,
+                body: params.description,
+                start: params.start,
+                end: params.end,
+                attendeeEmails: params.attendeeEmails ?? [],
+                addTeams: false,
+              });
+            } else {
+              throw teamsErr;
+            }
+          }
+        } else {
+          ev = await this.microsoftService.createEvent(token, {
+            subject: params.summary,
+            body: params.description,
+            start: params.start,
+            end: params.end,
+            attendeeEmails: params.attendeeEmails ?? [],
+            addTeams: false,
+          });
+        }
+        const meetUrl = ev.onlineMeeting?.joinUrl ?? ev.webLink;
+        if (params.addTeams && !ev.onlineMeeting?.joinUrl) {
+          this.logger.warn(`Teams join URL not returned for event ${ev.id}; meetUrl will be Outlook link`);
+        }
+        return { id: ev.id, meetUrl };
       });
       if (!created.id) throw new CalendarProviderError('unavailable', `${conn.provider}.createEvent`, undefined, 'no_event_id');
       return created;

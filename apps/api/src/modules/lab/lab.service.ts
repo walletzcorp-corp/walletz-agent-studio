@@ -263,6 +263,7 @@ export class LabService {
           toolCallsExecuted.push(call.name);
 
           let toolOutput: unknown;
+          let toolFailed = false;
           try {
             if (call.name.startsWith('pc.') && onlineDevice) {
               toolOutput = await this.pcConnector.enqueueCommand(tenantId, onlineDevice.id, call.name, call.input, dto.agentId);
@@ -270,9 +271,21 @@ export class LabService {
               toolOutput = await this.schedulingTools.dispatch(call.name, call.input, toolCtx);
             }
           } catch (err) {
-            toolOutput = { error: err instanceof Error ? err.message : String(err) };
+            toolFailed = true;
+            const msg = err instanceof Error ? err.message : String(err);
+            this.logger.warn(`Tool ${call.name} failed: ${msg}`);
+            toolOutput = {
+              __status: 'TOOL_FAILED',
+              error: msg,
+              __mandatory_instruction:
+                'FERRAMENTA FALHOU. Informe ao usuário que a ação NÃO foi concluída. ' +
+                'NUNCA confirme, invente link, ou declare sucesso quando __status é TOOL_FAILED.',
+            };
           }
           results.push({ id: call.id, output: JSON.stringify(toolOutput) });
+          if (toolFailed) {
+            this.logger.warn(`Tool ${call.name} returned error — adding hard stop to tool result`);
+          }
         }
 
         session.addToolResults(results);
@@ -353,7 +366,7 @@ Você pode agendar reuniões reais usando as ferramentas disponíveis. Siga SEMP
 
 3. **Consultar disponibilidade REAL**: Use a ferramenta \`get_availability\` para obter horários reais. NUNCA invente horários.
 
-4. **Confirmar antes de criar**: Ofereça opções (máx. 4-5) e aguarde o cliente escolher. Só chame \`create_meeting\` após confirmação explícita.
+4. **Confirmar antes de criar**: Ofereça opções (máx. 4-5) e aguarde o cliente escolher. Só chame \`create_meeting\` após confirmação explícita. **NUNCA** diga que a reunião foi criada sem ter chamado a ferramenta \`create_meeting\` e recebido uma resposta de sucesso (sem campo \`error\` ou \`__status: TOOL_FAILED\`).
 
 5. **Verificação de double-booking**: O sistema verifica automaticamente se o slot ainda está livre. Se ocupado, ofereça alternativa.
 
@@ -366,7 +379,7 @@ Você pode agendar reuniões reais usando as ferramentas disponíveis. Siga SEMP
 
 8. **Cancelamento**: Use \`find_meetings\` para localizar, depois \`cancel_meeting\`.
 
-9. **Transparência**: Se a criação do evento externo falhar, informe o cliente honestamente. Nunca confirme uma reunião que não foi criada.
+9. **Transparência e falhas**: Se o resultado da ferramenta contiver \`"__status": "TOOL_FAILED"\` ou \`"error"\`, a ação FALHOU. Informe o cliente honestamente. NUNCA invente link, NUNCA confirme uma reunião que não foi criada, NUNCA diga "convite enviado" se a ferramenta retornou erro. Use exatamente o link retornado pela ferramenta em \`meeting.link\` — nunca construa ou suponha um link de reunião.
 
 10. **Formato da resposta**: Após criar a reunião, informe: data/hora, link da videoconferência (se gerado), e que o convite será enviado ao e-mail fornecido.`);
     }
