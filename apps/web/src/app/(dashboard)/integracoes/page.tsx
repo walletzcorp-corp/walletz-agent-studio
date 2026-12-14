@@ -390,7 +390,7 @@ export default function IntegracoesPage() {
   const { connections, loading } = useCalendarConnections(tenantId);
   const { devices: pcDevicesList } = usePcDevices(tenantId);
   const [search, setSearch] = useState('');
-  const [connectError, setConnectError] = useState<string | null>(null);
+  const [connectError, setConnectError] = useState<{ id: string; msg: string } | null>(null);
   const [category, setCategory] = useState<IntegrationCategory>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'connected' | 'disconnected' | 'error'>('all');
 
@@ -431,12 +431,12 @@ export default function IntegracoesPage() {
 
   async function handleConnect(integration: Integration) {
     if (!tenantId) return;
+    setConnectError(null);
     if (integration.calendarProvider) {
-      setConnectError(null);
       try {
         await startCalendarConnect(tenantId, integration.calendarProvider);
       } catch (err) {
-        setConnectError(err instanceof Error ? err.message : 'Não foi possível conectar.');
+        setConnectError({ id: integration.id, msg: err instanceof Error ? err.message : 'Não foi possível conectar.' });
       }
       return;
     }
@@ -455,11 +455,6 @@ export default function IntegracoesPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             Conecte os serviços que seus agentes precisam para trabalhar.
           </p>
-          {connectError && (
-            <p role="alert" className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {connectError}
-            </p>
-          )}
         </div>
         <div className="flex items-center gap-2">
           {/* Health indicator */}
@@ -588,32 +583,39 @@ export default function IntegracoesPage() {
                 )}
 
                 {/* Footer */}
-                <div className="flex items-center justify-between pt-1 border-t border-border/50">
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${statusCfg.className}`}>
-                    <StatusIcon className="h-2.5 w-2.5" />
-                    {statusCfg.label}
-                  </span>
+                <div className="flex flex-col gap-2 pt-1 border-t border-border/50">
+                  <div className="flex items-center justify-between">
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${statusCfg.className}`}>
+                      <StatusIcon className="h-2.5 w-2.5" />
+                      {statusCfg.label}
+                    </span>
 
-                  {notInPlan ? (
-                    <Link href="/billing" className="text-[11px] text-neural-blue hover:underline">Ver planos</Link>
-                  ) : isComingSoon ? (
-                    <span className="text-[11px] text-muted-foreground/50 italic">Roadmap, sem data</span>
-                  ) : isConnected ? (
-                    <Link
-                      href={integration.href ?? '#'}
-                      className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10 transition-colors font-medium"
-                    >
-                      Gerenciar
-                      <ChevronRight className="h-3 w-3" />
-                    </Link>
-                  ) : (
-                    <button
-                      onClick={() => handleConnect(integration)}
-                      className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-                    >
-                      <Plus className="h-3 w-3" />
-                      Conectar
-                    </button>
+                    {notInPlan ? (
+                      <Link href="/billing" className="text-[11px] text-neural-blue hover:underline">Ver planos</Link>
+                    ) : isComingSoon ? (
+                      <span className="text-[11px] text-muted-foreground/50 italic">Roadmap, sem data</span>
+                    ) : isConnected ? (
+                      <Link
+                        href={integration.href ?? '#'}
+                        className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10 transition-colors font-medium"
+                      >
+                        Gerenciar
+                        <ChevronRight className="h-3 w-3" />
+                      </Link>
+                    ) : (
+                      <button
+                        onClick={() => handleConnect(integration)}
+                        className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Conectar
+                      </button>
+                    )}
+                  </div>
+                  {connectError?.id === integration.id && (
+                    <p role="alert" className="rounded-md bg-destructive/10 px-2.5 py-1.5 text-[11px] text-destructive leading-relaxed">
+                      {connectError.msg}
+                    </p>
                   )}
                 </div>
               </div>
