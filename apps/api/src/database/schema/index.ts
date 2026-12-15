@@ -15,3 +15,4 @@ export * from './channels';
 export * from './vertical-templates';
 export * from './lab';
 export * from './meta-social';
+export * from './linkedin';
