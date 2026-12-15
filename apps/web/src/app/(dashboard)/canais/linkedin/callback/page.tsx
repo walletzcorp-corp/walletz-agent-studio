@@ -79,17 +79,18 @@ export default function LinkedinCallbackPage() {
     if (!tenantId || !oauthResult) return;
     setStep('connecting');
     try {
+      const m = oauthResult.member;
       await linkedinApi.connectAccount(tenantId, {
         accountType: 'member',
-        accountId: oauthResult.member.id,
-        accountName: oauthResult.member.name,
-        vanityName: oauthResult.member.vanityName,
-        accessToken: oauthResult.member.accessToken,
-        refreshToken: oauthResult.member.refreshToken,
-        permissions: oauthResult.member.permissions,
-        agentId: agentId || undefined,
-        expiresAt: oauthResult.member.expiresAt,
-        refreshExpiresAt: oauthResult.member.refreshExpiresAt,
+        accountId: m.id,
+        accountName: m.name,
+        permissions: m.permissions,
+        accessToken: m.accessToken,
+        ...(m.vanityName !== undefined && { vanityName: m.vanityName }),
+        ...(m.refreshToken !== undefined && { refreshToken: m.refreshToken }),
+        ...(m.expiresAt !== undefined && { expiresAt: m.expiresAt }),
+        ...(m.refreshExpiresAt !== undefined && { refreshExpiresAt: m.refreshExpiresAt }),
+        ...(agentId && { agentId }),
       });
       setStep('success');
       setTimeout(() => router.replace(`${BASE_PATH}/canais/linkedin`), 2000);
@@ -107,12 +108,12 @@ export default function LinkedinCallbackPage() {
         accountType: 'organization',
         accountId: org.id,
         accountName: org.name,
-        vanityName: org.vanityName,
         accessToken: org.accessToken,
-        refreshToken: org.refreshToken,
-        agentId: agentId || undefined,
-        expiresAt: org.expiresAt,
-        refreshExpiresAt: org.refreshExpiresAt,
+        ...(org.vanityName !== undefined && { vanityName: org.vanityName }),
+        ...(org.refreshToken !== undefined && { refreshToken: org.refreshToken }),
+        ...(org.expiresAt !== undefined && { expiresAt: org.expiresAt }),
+        ...(org.refreshExpiresAt !== undefined && { refreshExpiresAt: org.refreshExpiresAt }),
+        ...(agentId && { agentId }),
       });
       setStep('success');
       setTimeout(() => router.replace(`${BASE_PATH}/canais/linkedin`), 2000);
