@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Instagram, Plus, Trash2, Bot, AlertTriangle, ExternalLink, CheckCircle2, Loader2 } from 'lucide-react';
 import { useAuth } from '../../../../hooks/use-auth';
 import { agentsApi, type Agent } from '../../../../lib/agents-api';
-import { metaSocialApi, type MetaSocialAccount, type OAuthPage } from '../../../../lib/meta-social-api';
+import { metaSocialApi, type MetaSocialAccount } from '../../../../lib/meta-social-api';
 import { apiErrorMessage } from '../../../../lib/studio-api';
 import { useConfirm } from '../../../../components/confirm-dialog';
+import { BASE_PATH } from '../../../../lib/paths';
 
 const STATUS: Record<MetaSocialAccount['status'], { label: string; className: string }> = {
   connected: { label: 'Conectado', className: 'badge-success' },
@@ -24,14 +25,13 @@ const META_PERMISSIONS = [
   'pages_messaging',
 ].join(',');
 
-const REDIRECT_URI = typeof window !== 'undefined'
-  ? `${window.location.origin}/agent-studio/canais/instagram/callback`
-  : '';
-
 function buildOAuthUrl(appId: string): string {
+  const redirectUri = typeof window !== 'undefined'
+    ? `${window.location.origin}${BASE_PATH}/canais/instagram/callback`
+    : '';
   const params = new URLSearchParams({
     client_id: appId,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: redirectUri,
     scope: META_PERMISSIONS,
     response_type: 'code',
     state: crypto.randomUUID(),
@@ -142,105 +142,27 @@ function AccountCard({
 // ─── Connect form ─────────────────────────────────────────────────────────────
 
 function ConnectForm({
-  tenantId,
   agents,
-  onDone,
   onCancel,
 }: {
-  tenantId: string;
   agents: Agent[];
-  onDone: () => void;
   onCancel: () => void;
 }) {
   const appId = process.env.NEXT_PUBLIC_META_APP_ID ?? '';
-  const [step, setStep] = useState<'info' | 'pick_page'>('info');
-  const [pages, setPages] = useState<OAuthPage[]>([]);
-  const [agentId, setAgentId] = useState(agents.find((a) => a.status === 'published')?.id ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  // After Meta redirects back with ?code=..., parse URL and exchange
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get('code');
-    if (!code) return;
-
-    // Remove code from URL without navigating
-    const url = new URL(window.location.href);
-    url.searchParams.delete('code');
-    url.searchParams.delete('state');
-    window.history.replaceState({}, '', url.toString());
-
-    setBusy(true);
-    setError(null);
-    metaSocialApi
-      .oauthCallback(code, `${window.location.origin}/agent-studio/canais/instagram/callback`)
-      .then((res) => {
-        const igPages = res.data.pages.filter((p) => p.instagramAccountId);
-        if (igPages.length === 0) {
-          setError('Nenhuma conta profissional do Instagram encontrada vinculada às suas Páginas do Facebook. Certifique-se de usar uma conta Business ou Creator.');
-          return;
-        }
-        setPages(res.data.pages);
-        setStep('pick_page');
-      })
-      .catch((e) => setError(apiErrorMessage(e)))
-      .finally(() => setBusy(false));
-  }, []);
-
-  const handleConnect = async (page: OAuthPage) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await metaSocialApi.connectInstagram(tenantId, {
-        accountId: page.instagramAccountId!,
-        accountName: page.name,
-        username: page.instagramUsername,
-        accessToken: page.accessToken,
-        agentId: agentId || undefined,
-        permissions: META_PERMISSIONS.split(','),
-      });
-      onDone();
-    } catch (e) {
-      setError(apiErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!appId) {
+  if (!appId || appId === 'placeholder') {
     return (
-      <div className="rounded-xl border border-border bg-surface-1 p-6 space-y-3">
-        <AlertTriangle size={20} className="text-warning" />
-        <p className="text-sm text-muted-foreground">
-          <code>NEXT_PUBLIC_META_APP_ID</code> não está configurado. Configure o Meta App ID nas variáveis de ambiente.
-        </p>
-      </div>
-    );
-  }
-
-  if (step === 'pick_page') {
-    return (
-      <div className="rounded-xl border border-border bg-surface-1 p-6 space-y-4">
-        <h3 className="font-semibold">Escolha a conta do Instagram</h3>
-        <div className="space-y-2">
-          {pages.filter((p) => p.instagramAccountId).map((page) => (
-            <button
-              key={page.id}
-              onClick={() => handleConnect(page)}
-              disabled={busy}
-              className="w-full flex items-center gap-3 rounded-lg border border-border bg-surface-2 px-4 py-3 text-sm hover:border-primary/50 transition-colors disabled:opacity-50 text-left"
-            >
-              <Instagram size={18} className="text-pink-500 shrink-0" />
-              <div>
-                <p className="font-medium">{page.instagramUsername ? `@${page.instagramUsername}` : page.name}</p>
-                <p className="text-xs text-muted-foreground">Vinculado à Página: {page.name}</p>
-              </div>
-            </button>
-          ))}
+      <div className="rounded-xl border border-warning/40 bg-warning/5 p-6 space-y-3">
+        <div className="flex items-center gap-2">
+          <AlertTriangle size={18} className="text-warning" />
+          <p className="text-sm font-medium text-foreground">Integração com Instagram indisponível</p>
         </div>
-        {error && <p className="text-sm text-danger">{error}</p>}
-        <button onClick={onCancel} className="text-sm text-muted-foreground hover:text-foreground">Cancelar</button>
+        <p className="text-sm text-muted-foreground">
+          A integração com Instagram não está ativa neste ambiente. Entre em contato com o suporte da Walletz para configurá-la.
+        </p>
+        <button onClick={onCancel} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+          Fechar
+        </button>
       </div>
     );
   }
@@ -254,23 +176,6 @@ function ConnectForm({
         </p>
       </div>
 
-      <div>
-        <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-          <Bot size={12} className="inline mr-1" />
-          Agente que responde
-        </label>
-        <select
-          className="w-full rounded-lg border border-border bg-surface-1 px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary/50"
-          value={agentId}
-          onChange={(e) => setAgentId(e.target.value)}
-        >
-          <option value="">— Primeiro agente publicado —</option>
-          {agents.filter((a) => a.status === 'published').map((a) => (
-            <option key={a.id} value={a.id}>{a.name}</option>
-          ))}
-        </select>
-      </div>
-
       <div className="rounded-lg bg-surface-2 border border-border p-3 space-y-1.5">
         <p className="text-xs font-medium text-foreground">Requisitos:</p>
         <ul className="text-xs text-muted-foreground space-y-1">
@@ -279,8 +184,6 @@ function ConnectForm({
           <li>• Você deve ser administrador da Página</li>
         </ul>
       </div>
-
-      {error && <p className="text-sm text-danger">{error}</p>}
 
       <div className="flex gap-2">
         <a
@@ -378,9 +281,7 @@ export default function InstagramPage() {
 
       {connecting && (
         <ConnectForm
-          tenantId={tenantId}
           agents={agents}
-          onDone={() => { setConnecting(false); void load(); }}
           onCancel={() => setConnecting(false)}
         />
       )}

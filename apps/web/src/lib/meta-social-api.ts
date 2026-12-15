@@ -47,29 +47,29 @@ export interface ConnectMetaSocialPayload {
 
 export const metaSocialApi = {
   listInstagram: (tenantId: string) =>
-    api.get<MetaSocialAccount[]>(`/v1/tenants/${tenantId}/instagram/accounts`),
+    api.get<MetaSocialAccount[]>(`/tenants/${tenantId}/instagram/accounts`),
 
   listFacebook: (tenantId: string) =>
-    api.get<MetaSocialAccount[]>(`/v1/tenants/${tenantId}/facebook/accounts`),
+    api.get<MetaSocialAccount[]>(`/tenants/${tenantId}/facebook/accounts`),
 
   connectInstagram: (tenantId: string, payload: Omit<ConnectMetaSocialPayload, 'channel'>) =>
-    api.post<MetaSocialAccount>(`/v1/tenants/${tenantId}/instagram/accounts`, { ...payload, channel: 'instagram' }),
+    api.post<MetaSocialAccount>(`/tenants/${tenantId}/instagram/accounts`, { ...payload, channel: 'instagram' }),
 
   connectFacebook: (tenantId: string, payload: Omit<ConnectMetaSocialPayload, 'channel'>) =>
-    api.post<MetaSocialAccount>(`/v1/tenants/${tenantId}/facebook/accounts`, { ...payload, channel: 'facebook' }),
+    api.post<MetaSocialAccount>(`/tenants/${tenantId}/facebook/accounts`, { ...payload, channel: 'facebook' }),
 
   setInstagramAgent: (tenantId: string, accountId: string, agentId: string | null) =>
-    api.patch<MetaSocialAccount>(`/v1/tenants/${tenantId}/instagram/accounts/${accountId}/agent`, { agentId }),
+    api.patch<MetaSocialAccount>(`/tenants/${tenantId}/instagram/accounts/${accountId}/agent`, { agentId }),
 
   setFacebookAgent: (tenantId: string, accountId: string, agentId: string | null) =>
-    api.patch<MetaSocialAccount>(`/v1/tenants/${tenantId}/facebook/accounts/${accountId}/agent`, { agentId }),
+    api.patch<MetaSocialAccount>(`/tenants/${tenantId}/facebook/accounts/${accountId}/agent`, { agentId }),
 
   disconnectInstagram: (tenantId: string, accountId: string) =>
-    api.delete(`/v1/tenants/${tenantId}/instagram/accounts/${accountId}`),
+    api.delete(`/tenants/${tenantId}/instagram/accounts/${accountId}`),
 
   disconnectFacebook: (tenantId: string, accountId: string) =>
-    api.delete(`/v1/tenants/${tenantId}/facebook/accounts/${accountId}`),
+    api.delete(`/tenants/${tenantId}/facebook/accounts/${accountId}`),
 
   oauthCallback: (code: string, redirectUri: string) =>
-    api.get<OAuthCallbackResult>(`/v1/oauth/meta/callback`, { params: { code, redirect_uri: redirectUri } }),
+    api.get<OAuthCallbackResult>(`/oauth/meta/callback`, { params: { code, redirect_uri: redirectUri } }),
 };
