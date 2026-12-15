@@ -15,6 +15,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/laboratorio':          'Laboratório',
   '/canais/whatsapp':      'WhatsApp',
   '/canais/webchat':       'Webchat',
+  '/canais/linkedin':      'LinkedIn',
   '/integracoes/webhooks': 'Webhooks',
   '/integracoes':          'Integrações',
   '/conversas':            'Conversas',
