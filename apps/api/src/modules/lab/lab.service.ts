@@ -294,9 +294,10 @@ export class LabService {
         totalOutputTokens += turn.outputTokens;
       }
 
-      // Guard: if scheduling is active and the response claims success (meeting created/scheduled)
-      // but create_meeting was never actually called, the LLM hallucinated — override with honest error.
-      const claimsSuccess = /reuni[aã]o criada|agendad[ao]|criado com sucesso|marcad[ao]|✅|🎉.*reuni/i.test(turn.text ?? '');
+      // Guard: fires only on explicit meeting-creation claims without a real create_meeting call.
+      // ✅ and agendad[ao] alone are intentionally excluded — they also appear in cancellation
+      // confirmations and would cause false positives (e.g. "Reunião cancelada ✅").
+      const claimsSuccess = /reuni[aã]o\s+(?:foi\s+)?criada|agendei\s+(?:a\s+|sua\s+)?reuni|criei\s+(?:a\s+)?reuni|criado\s+com\s+sucesso|marcad[ao]\s+com\s+sucesso|reuni[aã]o\s+(?:foi\s+)?agendada\s+(?:com\s+sucesso|para\s+|no\s+dia)|🎉[^.!?]{0,40}reuni/i.test(turn.text ?? '');
       const createMeetingCalled = toolCallsExecuted.includes('create_meeting');
       if (schedulingEnabled && claimsSuccess && !createMeetingCalled) {
         this.logger.error(`Hallucination guard triggered: LLM claimed meeting creation without calling create_meeting (trace ${traceId})`);
