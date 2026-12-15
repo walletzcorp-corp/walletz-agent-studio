@@ -1,16 +1,38 @@
+import path from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { Pool } from 'pg';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
 import { LoggingInterceptor } from './shared/interceptors/logging.interceptor';
 import { createLogger } from './shared/telemetry/logger';
 import { isSwaggerEnabled, setupSwagger, SWAGGER_PATH } from './shared/docs/swagger';
 
+async function runMigrations(logger: ReturnType<typeof createLogger>): Promise<void> {
+  const connectionString = process.env['DATABASE_URL'];
+  if (!connectionString) return;
+  const migrationsFolder = path.resolve(__dirname, 'database/migrations');
+  const pool = new Pool({ connectionString, max: 1 });
+  try {
+    logger.info({ migrationsFolder }, 'Applying pending migrations');
+    await migrate(drizzle(pool), { migrationsFolder });
+    logger.info('Migrations up to date');
+  } catch (err) {
+    logger.error({ err }, 'Migration failed — startup aborted');
+    throw err;
+  } finally {
+    await pool.end();
+  }
+}
+
 async function bootstrap() {
   const logger = createLogger('Bootstrap');
+  await runMigrations(logger);
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
