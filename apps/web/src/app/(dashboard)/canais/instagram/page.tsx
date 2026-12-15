@@ -142,10 +142,8 @@ function AccountCard({
 // ─── Connect form ─────────────────────────────────────────────────────────────
 
 function ConnectForm({
-  agents,
   onCancel,
 }: {
-  agents: Agent[];
   onCancel: () => void;
 }) {
   const appId = process.env.NEXT_PUBLIC_META_APP_ID ?? '';
@@ -281,7 +279,6 @@ export default function InstagramPage() {
 
       {connecting && (
         <ConnectForm
-          agents={agents}
           onCancel={() => setConnecting(false)}
         />
       )}
