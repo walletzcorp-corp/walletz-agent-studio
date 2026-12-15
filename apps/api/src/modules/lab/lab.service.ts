@@ -43,7 +43,7 @@ const SCHEDULING_TOOLS: ToolDef[] = [
   {
     name: 'get_availability',
     description:
-      'Consulta os horários disponíveis para agendamento. Use quando o cliente demonstrar intenção de marcar, reagendar ou verificar disponibilidade para uma reunião. Retorna slots livres reais.',
+      'Consulta os horários disponíveis para agendamento. Use quando o cliente demonstrar intenção de marcar, reagendar ou verificar disponibilidade para uma reunião. Retorna slots livres reais com campos "start" (ISO 8601), "end" (ISO 8601) e "label" (texto legível). Ao apresentar opções ao cliente, use o campo "label". Ao chamar create_meeting, copie LITERALMENTE os campos "start" e "end" do slot escolhido.',
     input_schema: {
       type: 'object' as const,
       properties: {
@@ -58,17 +58,17 @@ const SCHEDULING_TOOLS: ToolDef[] = [
   {
     name: 'create_meeting',
     description:
-      'Cria uma reunião REAL no calendário e gera o link (Google Meet ou Teams). Use SOMENTE após o cliente confirmar explicitamente o horário escolhido. Nunca crie sem confirmação.',
+      'Cria uma reunião REAL no calendário e gera o link (Google Meet ou Teams). Use SOMENTE após o cliente confirmar explicitamente o horário escolhido. Nunca crie sem confirmação. IMPORTANTE: os campos start_at e end_at DEVEM ser copiados LITERALMENTE dos campos "start" e "end" do slot retornado por get_availability — nunca reconstrua ou calcule datas.',
     input_schema: {
       type: 'object' as const,
       properties: {
         start_at: {
           type: 'string',
-          description: 'Data/hora de início em ISO 8601 (ex: 2026-10-07T14:00:00-03:00)',
+          description: 'Copie EXATAMENTE o campo "start" do slot selecionado em get_availability (ISO 8601, ex: 2026-12-16T10:30:00-03:00). NUNCA reconstrua esta data.',
         },
         end_at: {
           type: 'string',
-          description: 'Data/hora de término em ISO 8601',
+          description: 'Copie EXATAMENTE o campo "end" do slot selecionado em get_availability (ISO 8601). NUNCA reconstrua esta data.',
         },
         title: {
           type: 'string',
@@ -416,9 +416,15 @@ Você pode agendar reuniões reais usando as ferramentas disponíveis. Siga SEMP
 
 2. **Coletar informações**: Antes de agendar, certifique-se de ter nome do cliente e assunto. E-mail é necessário para enviar convite. Pergunte naturalmente, não como formulário.
 
-3. **Consultar disponibilidade REAL**: Use a ferramenta \`get_availability\` para obter horários reais. NUNCA invente horários.
+3. **Consultar disponibilidade REAL**: Use a ferramenta \`get_availability\` para obter horários reais. NUNCA invente horários. Cada slot retornado tem campos \`start\`, \`end\` (ISO 8601) e \`label\` (texto legível). Guarde os campos \`start\` e \`end\` EXATAMENTE como retornados.
 
-4. **Confirmar antes de criar — REGRA ABSOLUTA**: Ofereça opções (máx. 4-5) e aguarde o cliente escolher. Quando o cliente confirmar o agendamento, sua **ÚNICA ação obrigatória** é chamar \`create_meeting\` imediatamente. **JAMAIS** escreva texto de resposta afirmando que a reunião foi criada antes de ter recebido o resultado da ferramenta. O sistema detecta e rejeita automaticamente qualquer resposta de sucesso que não tenha sido precedida por uma chamada real a \`create_meeting\`. Use os dados EXATOS retornados pela ferramenta, nunca dados inventados.
+4. **Confirmar antes de criar — REGRA ABSOLUTA**: Ofereça opções (máx. 4-5) e aguarde o cliente escolher. Quando o cliente confirmar o agendamento:
+   - Identifique qual slot ele escolheu pelo \`label\`
+   - Chame \`create_meeting\` imediatamente com \`start_at\` = campo \`start\` do slot escolhido e \`end_at\` = campo \`end\` do slot escolhido — COPIADOS LITERALMENTE, sem qualquer modificação, recálculo ou reconstrução de data
+   - **NUNCA** derive datas do dia da semana ou de texto — use SEMPRE os valores ISO do slot original
+   - **JAMAIS** escreva texto de resposta afirmando que a reunião foi criada antes de ter recebido o resultado da ferramenta
+   - O sistema detecta e rejeita automaticamente qualquer resposta de sucesso que não tenha sido precedida por uma chamada real a \`create_meeting\`
+   - Após criar, informe ao cliente usando APENAS os dados retornados pela ferramenta (\`horario\`, \`link\`) — nunca use dados da sua memória
 
 5. **Verificação de double-booking**: O sistema verifica automaticamente se o slot ainda está livre. Se ocupado, ofereça alternativa.
 
