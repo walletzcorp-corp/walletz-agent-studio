@@ -236,7 +236,7 @@ export class LinkedinService {
       tenantId,
       userId,
       action: 'linkedin.account.connected',
-      resource: 'linkedin_account',
+      resourceType: 'linkedin_account',
       resourceId: account!.id,
       metadata: { accountType: dto.accountType, accountId: dto.accountId },
     });
@@ -284,7 +284,7 @@ export class LinkedinService {
       tenantId,
       userId,
       action: 'linkedin.account.agent_set',
-      resource: 'linkedin_account',
+      resourceType: 'linkedin_account',
       resourceId: accountId,
       metadata: { agentId: dto.agentId },
     });
@@ -316,7 +316,7 @@ export class LinkedinService {
       tenantId,
       userId,
       action: 'linkedin.account.disconnected',
-      resource: 'linkedin_account',
+      resourceType: 'linkedin_account',
       resourceId: accountId,
       metadata: { accountType: account.accountType, accountId: account.accountId },
     });
@@ -386,7 +386,7 @@ export class LinkedinService {
     await this.audit.log({
       tenantId,
       action: 'linkedin.post.created',
-      resource: 'linkedin_account',
+      resourceType: 'linkedin_account',
       resourceId: accountId,
       metadata: { postId },
     });
