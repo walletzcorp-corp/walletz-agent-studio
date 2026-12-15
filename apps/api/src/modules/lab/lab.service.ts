@@ -244,6 +244,7 @@ export class LabService {
     });
 
     const toolCallsExecuted: string[] = [];
+    const toolsWithErrors = new Set<string>(); // tracks which tools returned TOOL_FAILED
     let totalInputTokens = 0;
     let totalOutputTokens = 0;
 
@@ -274,17 +275,19 @@ export class LabService {
             toolFailed = true;
             const msg = err instanceof Error ? err.message : String(err);
             this.logger.warn(`Tool ${call.name} failed: ${msg}`);
+            toolsWithErrors.add(call.name);
             toolOutput = {
               __status: 'TOOL_FAILED',
               error: msg,
               __mandatory_instruction:
-                'FERRAMENTA FALHOU. Informe ao usuário que a ação NÃO foi concluída. ' +
-                'NUNCA confirme, invente link, ou declare sucesso quando __status é TOOL_FAILED.',
+                `FERRAMENTA "${call.name}" FALHOU COM ERRO: "${msg}". ` +
+                'A ação NÃO foi executada. Informe o cliente do erro de forma clara. ' +
+                'NUNCA afirme que a ação foi concluída. NUNCA invente link ou confirmação.',
             };
           }
           results.push({ id: call.id, output: JSON.stringify(toolOutput) });
           if (toolFailed) {
-            this.logger.warn(`Tool ${call.name} returned error — adding hard stop to tool result`);
+            this.logger.warn(`Tool ${call.name} returned TOOL_FAILED — error injected into tool result`);
           }
         }
 
@@ -294,17 +297,53 @@ export class LabService {
         totalOutputTokens += turn.outputTokens;
       }
 
-      // Guard: fires only on explicit meeting-creation claims without a real create_meeting call.
-      // ✅ and agendad[ao] alone are intentionally excluded — they also appear in cancellation
-      // confirmations and would cause false positives (e.g. "Reunião cancelada ✅").
-      const claimsSuccess = /reuni[aã]o\s+(?:foi\s+)?criada|agendei\s+(?:a\s+|sua\s+)?reuni|criei\s+(?:a\s+)?reuni|criado\s+com\s+sucesso|marcad[ao]\s+com\s+sucesso|reuni[aã]o\s+(?:foi\s+)?agendada\s+(?:com\s+sucesso|para\s+|no\s+dia)|🎉[^.!?]{0,40}reuni/i.test(turn.text ?? '');
+      // ── Scheduling integrity guards ────────────────────────────────────────
+      // Guard 1 — creation hallucination: LLM claims meeting was created without calling create_meeting.
+      // Standalone ✅/🎉 and agendad[ao]/marcad[ao] are intentionally excluded to avoid false positives
+      // in cancellation responses (e.g. "Reunião cancelada ✅").
+      const claimsCreated = /reuni[aã]o\s+(?:foi\s+)?criada|agendei\s+(?:a\s+|sua\s+)?reuni|criei\s+(?:a\s+)?reuni|criado\s+com\s+sucesso|marcad[ao]\s+com\s+sucesso|reuni[aã]o\s+(?:foi\s+)?agendada\s+(?:com\s+sucesso|para\s+|no\s+dia)|🎉[^.!?]{0,40}reuni/i.test(turn.text ?? '');
       const createMeetingCalled = toolCallsExecuted.includes('create_meeting');
-      if (schedulingEnabled && claimsSuccess && !createMeetingCalled) {
-        this.logger.error(`Hallucination guard triggered: LLM claimed meeting creation without calling create_meeting (trace ${traceId})`);
+      if (schedulingEnabled && claimsCreated && !createMeetingCalled) {
+        this.logger.error(`Guard 1 (creation hallucination): LLM claimed meeting created without calling create_meeting (trace ${traceId})`);
         turn = {
           ...turn,
           text: 'Desculpe, ocorreu um erro interno ao processar o agendamento. A reunião **não foi criada**. Por favor, tente novamente dizendo "Confirma o agendamento".',
         };
+      }
+
+      // Guard 2 — cancellation hallucination: LLM claims meeting was canceled without calling cancel_meeting.
+      const claimsCanceled = /cancelei\s+(?:a\s+|sua\s+)?reuni|reuni[aã]o\s+(?:foi\s+)?cancelada\s*(?:com\s+sucesso|\!|\.)/i.test(turn.text ?? '');
+      const cancelMeetingCalled = toolCallsExecuted.includes('cancel_meeting');
+      if (schedulingEnabled && claimsCanceled && !cancelMeetingCalled) {
+        this.logger.error(`Guard 2 (cancel hallucination): LLM claimed cancellation without calling cancel_meeting (trace ${traceId})`);
+        turn = {
+          ...turn,
+          text: 'Desculpe, não consegui processar o cancelamento. Por favor, tente novamente dizendo "cancele a reunião".',
+        };
+      }
+
+      // Guard 3 — tool-failure + success claim: a scheduling tool returned TOOL_FAILED but the LLM
+      // still declared success for that specific action. This catches LLMs that ignore TOOL_FAILED.
+      const schedulingActionsWithErrors = [...toolsWithErrors].filter((t) =>
+        ['create_meeting', 'cancel_meeting', 'reschedule_meeting'].includes(t),
+      );
+      if (schedulingEnabled && schedulingActionsWithErrors.length > 0) {
+        const actionMap: Record<string, RegExp> = {
+          create_meeting: /reuni[aã]o\s+(?:foi\s+)?criada|criado\s+com\s+sucesso|agendei\s+(?:a\s+)?reuni/i,
+          cancel_meeting: /cancelei\s+(?:a\s+)?reuni|reuni[aã]o\s+(?:foi\s+)?cancelada\s*(?:com\s+sucesso|\!)/i,
+          reschedule_meeting: /reagendei|reuni[aã]o\s+reagendada\s*(?:com\s+sucesso|\!)/i,
+        };
+        const text = turn.text ?? '';
+        for (const failedTool of schedulingActionsWithErrors) {
+          if (actionMap[failedTool]?.test(text)) {
+            this.logger.error(`Guard 3 (tool-failure + success claim): ${failedTool} returned TOOL_FAILED but LLM claimed success (trace ${traceId})`);
+            turn = {
+              ...turn,
+              text: 'Desculpe, ocorreu um erro ao processar a sua solicitação. A ação **não foi concluída**. Tente novamente ou entre em contato com o suporte.',
+            };
+            break;
+          }
+        }
       }
 
       await this.llmUsage.recordUsage({
@@ -388,11 +427,11 @@ Você pode agendar reuniões reais usando as ferramentas disponíveis. Siga SEMP
    - Plataforma padrão: ${schedulingSettings.defaultPlatform}
    - Fuso horário: ${schedulingSettings.timeZone}
 
-7. **Reagendamento**: Use \`find_meetings\` para localizar a reunião, depois \`reschedule_meeting\`.
+7. **Reagendamento**: Use \`find_meetings\` para localizar a reunião, depois \`reschedule_meeting\`. Se a ferramenta retornar erro, informe o cliente e NÃO declare que foi reagendado.
 
-8. **Cancelamento**: Use \`find_meetings\` para localizar, depois \`cancel_meeting\`.
+8. **Cancelamento — REGRA ABSOLUTA**: Para cancelar, use \`find_meetings\` para obter o \`meeting_id\`, depois chame \`cancel_meeting\`. Se \`cancel_meeting\` retornar \`"__status": "TOOL_FAILED"\`, a reunião **NÃO foi cancelada** — informe o erro ao cliente. NUNCA diga "cancelei" ou "reunião cancelada" sem ter recebido resposta de sucesso da ferramenta \`cancel_meeting\`.
 
-9. **Transparência e falhas**: Se o resultado da ferramenta contiver \`"__status": "TOOL_FAILED"\` ou \`"error"\`, a ação FALHOU. Informe o cliente honestamente. NUNCA invente link, NUNCA confirme uma reunião que não foi criada, NUNCA diga "convite enviado" se a ferramenta retornou erro. Use exatamente o link retornado pela ferramenta em \`meeting.link\` — nunca construa ou suponha um link de reunião.
+9. **Transparência e falhas — REGRA ABSOLUTA**: Se qualquer ferramenta retornar \`"__status": "TOOL_FAILED"\`, a ação FALHOU completamente. O sistema detecta automaticamente se você afirmar sucesso após uma falha. NUNCA invente link, NUNCA confirme ação que a ferramenta não confirmou, NUNCA diga "convite enviado" se a ferramenta retornou erro. Use exatamente o link retornado em \`meeting.link\` — nunca construa ou suponha um link.
 
 10. **Formato da resposta**: Após criar a reunião, informe: data/hora, link da videoconferência (se gerado), e que o convite será enviado ao e-mail fornecido.`);
     }
