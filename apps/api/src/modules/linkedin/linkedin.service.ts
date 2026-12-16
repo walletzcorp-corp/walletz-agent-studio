@@ -5,6 +5,7 @@ import {
   NotFoundException,
   ConflictException,
   UnauthorizedException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
@@ -173,11 +174,17 @@ export class LinkedinService {
   async listAccounts(tenantId: string, type?: 'member' | 'organization'): Promise<LinkedinAccount[]> {
     const conditions = [eq(linkedinAccounts.tenantId, tenantId), isNull(linkedinAccounts.deletedAt)];
     if (type) conditions.push(eq(linkedinAccounts.accountType, type));
-    return this.db
-      .select()
-      .from(linkedinAccounts)
-      .where(and(...conditions))
-      .orderBy(linkedinAccounts.createdAt);
+    try {
+      return await this.db
+        .select()
+        .from(linkedinAccounts)
+        .where(and(...conditions))
+        .orderBy(linkedinAccounts.createdAt);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.error({ err, tenantId }, `listAccounts failed: ${msg}`);
+      throw new InternalServerErrorException(`LinkedIn DB: ${msg}`);
+    }
   }
 
   async saveAccount(tenantId: string, dto: ConnectLinkedinDto, userId: string): Promise<LinkedinAccount> {
