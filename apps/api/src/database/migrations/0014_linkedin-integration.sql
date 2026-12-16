@@ -1,10 +1,16 @@
 -- Migration: 0014_linkedin-integration
 -- Creates linkedin_accounts and linkedin_lead_gen_submissions tables.
--- Tokens are stored encrypted (AES-256 via EncryptionService). Never store plaintext tokens.
--- Lead Gen Forms webhook requires LinkedIn Marketing Developer Platform (MDP) access.
+-- Uses DO blocks for enum types to be idempotent (safe to re-run).
 
-CREATE TYPE "public"."linkedin_account_type" AS ENUM('member', 'organization');--> statement-breakpoint
-CREATE TYPE "public"."linkedin_status" AS ENUM('pending', 'connected', 'disconnected', 'error', 'token_expired');--> statement-breakpoint
+DO $$ BEGIN
+  CREATE TYPE "public"."linkedin_account_type" AS ENUM('member', 'organization');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;--> statement-breakpoint
+
+DO $$ BEGIN
+  CREATE TYPE "public"."linkedin_status" AS ENUM('pending', 'connected', 'disconnected', 'error', 'token_expired');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;--> statement-breakpoint
 
 CREATE TABLE IF NOT EXISTS "linkedin_accounts" (
   "id" text PRIMARY KEY NOT NULL,
