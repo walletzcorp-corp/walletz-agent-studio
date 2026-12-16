@@ -22,6 +22,7 @@ const LINKEDIN_SCOPES = [
   'profile',
   'email',
   'w_member_social',
+  'w_organization_social',
 ].join(' ');
 
 function buildOAuthUrl(clientId: string, redirectUri: string): string {

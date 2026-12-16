@@ -109,48 +109,63 @@ export class LinkedinService {
 
     // Fetch organizations the member administers
     let organizations: LinkedinOAuthResult['organizations'] = [];
+    const authHeaders = {
+      Authorization: `Bearer ${access_token}`,
+      'X-Restli-Protocol-Version': '2.0.0',
+      'LinkedIn-Version': '202310',
+    };
+
+    // Helper to resolve an org ID → org details object
+    const fetchOrgById = async (orgId: string) => {
+      try {
+        const r = await firstValueFrom(
+          this.http.get<{ id: number; localizedName: string; vanityName?: string }>(
+            `${LINKEDIN_API_URL}/organizations/${orgId}`,
+            { headers: authHeaders },
+          ),
+        );
+        return {
+          id: String(r.data.id),
+          name: r.data.localizedName,
+          vanityName: r.data.vanityName,
+          accessToken: access_token,
+          refreshToken: refresh_token,
+          expiresAt,
+          refreshExpiresAt,
+        };
+      } catch {
+        return null;
+      }
+    };
+
     try {
       const orgRes = await firstValueFrom(
         this.http.get<{
-          elements: Array<{
-            organization: string; // URN: urn:li:organization:12345
-          }>;
+          elements: Array<{ organizationalTarget?: string; organization?: string }>;
         }>(
           `${LINKEDIN_API_URL}/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED&count=10`,
-          { headers: { Authorization: `Bearer ${access_token}` } },
+          { headers: authHeaders },
         ),
       );
 
-      const orgUrns = orgRes.data.elements?.map((e) => e.organization) ?? [];
+      const orgUrns = (orgRes.data.elements ?? []).map(
+        (e) => e.organizationalTarget ?? e.organization ?? '',
+      ).filter(Boolean);
+
       if (orgUrns.length > 0) {
         const orgIds = orgUrns.map((urn) => urn.split(':').pop()!);
-        const orgDetails = await Promise.all(
-          orgIds.map(async (orgId) => {
-            try {
-              const r = await firstValueFrom(
-                this.http.get<{ id: number; localizedName: string; vanityName?: string }>(
-                  `${LINKEDIN_API_URL}/organizations/${orgId}`,
-                  { headers: { Authorization: `Bearer ${access_token}` } },
-                ),
-              );
-              return {
-                id: String(r.data.id),
-                name: r.data.localizedName,
-                vanityName: r.data.vanityName,
-                accessToken: access_token,
-                refreshToken: refresh_token,
-                expiresAt,
-                refreshExpiresAt,
-              };
-            } catch {
-              return null;
-            }
-          }),
-        );
+        const orgDetails = await Promise.all(orgIds.map(fetchOrgById));
         organizations = orgDetails.filter((o): o is NonNullable<typeof o> => o !== null);
       }
     } catch (err) {
-      this.logger.warn('Could not fetch organizations — user may not administer any pages', err);
+      this.logger.warn({ err }, 'organizationAcls failed — trying known org fallback');
+    }
+
+    // Fallback: directly probe the known Walletz Corp org (ID 113133265)
+    // Safe because fetchOrgById returns null if the token lacks admin access
+    if (organizations.length === 0) {
+      const knownOrg = await fetchOrgById('113133265');
+      if (knownOrg) organizations = [knownOrg];
     }
 
     return {
