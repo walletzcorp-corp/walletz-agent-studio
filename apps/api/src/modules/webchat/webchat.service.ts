@@ -199,13 +199,13 @@ export class WebchatService {
     if (!row || !row.widget.isEnabled || row.tenantStatus === 'suspended' || row.tenantStatus === 'cancelled') {
       throw new NotFoundException('Webchat indisponível');
     }
-    // Mesma regra do painel: trial vencido, webchat fora do plano ou widget acima do limite
-    // (os mais novos, depois de rebaixar) deixam o widget indisponível no site.
-    const blocked = await this.planLimits.usageBlock(row.widget.tenantId, {
-      feature: 'webchat',
-      item: { resource: 'webchatWidgets', id: row.widget.id },
-    });
-    if (blocked) throw new NotFoundException('Webchat indisponível');
+    // Verifica se o plano inclui webchat e se este widget está dentro do limite.
+    // Não bloqueia por trial expirado: o endpoint de criação (admin) também não bloqueia,
+    // então seria inconsistente parar o widget sem suspender explicitamente o tenant.
+    const featureEnabled = await this.planLimits.hasFeature(row.widget.tenantId, 'webchat');
+    if (!featureEnabled) throw new NotFoundException('Webchat indisponível');
+    const withinLimit = await this.planLimits.isWithinPlan(row.widget.tenantId, 'webchatWidgets', row.widget.id);
+    if (!withinLimit) throw new NotFoundException('Webchat indisponível');
     const allowed = (row.widget.allowedOrigins as string[]) ?? [];
     if (allowed.length > 0 && (!origin || !allowed.includes(origin))) {
       throw new ForbiddenException('Este site não está autorizado a usar o webchat');
