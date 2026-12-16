@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "nest start --watch --path tsconfig.build.json",
-    "build": "nest build --path tsconfig.build.json",
+    "build": "nest build --path tsconfig.build.json && node -e \"const{cpSync}=require('fs');cpSync('src/database/migrations','dist/database/migrations',{recursive:true})\"",
     "start": "node dist/main",
     "test": "jest --passWithNoTests",
     "test:watch": "jest --watch",
