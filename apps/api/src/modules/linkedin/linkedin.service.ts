@@ -67,9 +67,14 @@ export class LinkedinService {
    * profile and the organizations they administer.
    * Returns safe data (no raw tokens) for the frontend to display.
    */
-  async exchangeCodeForToken(code: string, redirectUri: string): Promise<LinkedinOAuthResult> {
-    const clientId = this.config.get<string>('LINKEDIN_CLIENT_ID') ?? '';
-    const clientSecret = this.config.get<string>('LINKEDIN_CLIENT_SECRET') ?? '';
+  async exchangeCodeForToken(code: string, redirectUri: string, appType = 'personal'): Promise<LinkedinOAuthResult> {
+    const isOrg = appType === 'org';
+    const clientId = isOrg
+      ? (this.config.get<string>('LINKEDIN_ORG_CLIENT_ID') ?? '')
+      : (this.config.get<string>('LINKEDIN_CLIENT_ID') ?? '');
+    const clientSecret = isOrg
+      ? (this.config.get<string>('LINKEDIN_ORG_CLIENT_SECRET') ?? '')
+      : (this.config.get<string>('LINKEDIN_CLIENT_SECRET') ?? '');
 
     const tokenRes = await firstValueFrom(
       this.http.post<{
@@ -98,17 +103,6 @@ export class LinkedinService {
       : undefined;
     const permissions = scope.split(' ').filter(Boolean);
 
-    // Fetch member profile via OpenID userinfo
-    const userInfoRes = await firstValueFrom(
-      this.http.get<{ sub: string; name: string; vanity_name?: string }>(
-        `${LINKEDIN_API_URL}/userinfo`,
-        { headers: { Authorization: `Bearer ${access_token}` } },
-      ),
-    );
-    const { sub: memberId, name, vanity_name: vanityName } = userInfoRes.data;
-
-    // Fetch organizations the member administers
-    let organizations: LinkedinOAuthResult['organizations'] = [];
     const authHeaders = {
       Authorization: `Bearer ${access_token}`,
       'X-Restli-Protocol-Version': '2.0.0',
@@ -137,6 +131,29 @@ export class LinkedinService {
         return null;
       }
     };
+
+    // For org app (Community Management API): skip userinfo, connect directly to Walletz Corp
+    if (isOrg) {
+      const orgEntry = await fetchOrgById('113133265') ?? {
+        id: '113133265', name: 'Walletz Corp',
+        accessToken: access_token, refreshToken: refresh_token, expiresAt, refreshExpiresAt,
+      };
+      return {
+        member: { id: '', name: '', accessToken: access_token, refreshToken: refresh_token, expiresAt, refreshExpiresAt, permissions },
+        organizations: [orgEntry],
+      };
+    }
+
+    // Fetch member profile via OpenID userinfo (personal app only)
+    const userInfoRes = await firstValueFrom(
+      this.http.get<{ sub: string; name: string; vanity_name?: string }>(
+        `${LINKEDIN_API_URL}/userinfo`,
+        { headers: { Authorization: `Bearer ${access_token}` } },
+      ),
+    );
+    const { sub: memberId, name, vanity_name: vanityName } = userInfoRes.data;
+
+    let organizations: LinkedinOAuthResult['organizations'] = [];
 
     try {
       const orgRes = await firstValueFrom(

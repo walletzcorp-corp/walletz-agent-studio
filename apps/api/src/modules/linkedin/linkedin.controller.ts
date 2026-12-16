@@ -53,8 +53,9 @@ export class LinkedinController {
   async oauthCallback(
     @Query('code') code: string,
     @Query('redirect_uri') redirectUri: string,
+    @Query('app_type') appType?: string,
   ): Promise<object> {
-    return this.service.exchangeCodeForToken(code, redirectUri);
+    return this.service.exchangeCodeForToken(code, redirectUri, appType ?? 'personal');
   }
 
   // ─── Account Management (authenticated) ───────────────────────────────────

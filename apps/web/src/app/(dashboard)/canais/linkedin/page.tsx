@@ -17,21 +17,13 @@ const STATUS: Record<LinkedinAccount['status'], { label: string; className: stri
   token_expired: { label: 'Token expirado', className: 'badge-danger' },
 };
 
-const LINKEDIN_SCOPES = [
-  'openid',
-  'profile',
-  'email',
-  'w_member_social',
-].join(' ');
+const LINKEDIN_SCOPES = 'openid profile email w_member_social';
+const LINKEDIN_ORG_SCOPES = 'w_organization_social';
 
-function buildOAuthUrl(clientId: string, redirectUri: string): string {
-  const params = new URLSearchParams({
-    response_type: 'code',
-    client_id: clientId,
-    redirect_uri: redirectUri,
-    scope: LINKEDIN_SCOPES,
-    state: crypto.randomUUID(),
-  });
+function buildOAuthUrl(clientId: string, redirectUri: string, appType: 'personal' | 'org' = 'personal'): string {
+  const scope = appType === 'org' ? LINKEDIN_ORG_SCOPES : LINKEDIN_SCOPES;
+  const state = btoa(JSON.stringify({ nonce: crypto.randomUUID(), type: appType }));
+  const params = new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: redirectUri, scope, state });
   return `https://www.linkedin.com/oauth/v2/authorization?${params.toString()}`;
 }
 
@@ -139,6 +131,7 @@ function AccountCard({
 
 function ConnectForm({ onCancel }: { onCancel: () => void }) {
   const clientId = process.env.NEXT_PUBLIC_LINKEDIN_CLIENT_ID ?? '';
+  const orgClientId = process.env.NEXT_PUBLIC_LINKEDIN_ORG_CLIENT_ID ?? '';
 
   const redirectUri =
     typeof window !== 'undefined'
@@ -167,47 +160,63 @@ function ConnectForm({ onCancel }: { onCancel: () => void }) {
       <div>
         <h3 className="font-semibold mb-1">Conectar LinkedIn</h3>
         <p className="text-sm text-muted-foreground">
-          Você será redirecionado para o LinkedIn para autorizar o acesso. Após isso, poderá escolher entre seu perfil pessoal ou páginas de empresa que você administra.
+          Escolha o tipo de conta que deseja conectar ao Walletz Agent Studio.
         </p>
       </div>
 
-      <div className="rounded-lg bg-surface-2 border border-border p-3 space-y-1.5">
-        <p className="text-xs font-medium text-foreground">O que será habilitado:</p>
-        <ul className="text-xs text-muted-foreground space-y-1">
-          <li className="flex items-start gap-1.5">
-            <User size={11} className="mt-0.5 shrink-0" />
-            Publicar posts no seu perfil LinkedIn
-          </li>
-          <li className="flex items-start gap-1.5">
-            <Building2 size={11} className="mt-0.5 shrink-0" />
-            Publicar posts em Páginas de Empresa que você administra
-          </li>
-          <li className="flex items-start gap-1.5">
-            <CheckCircle2 size={11} className="mt-0.5 shrink-0 text-success" />
-            Receber leads de formulários (Lead Gen Forms — requer aprovação MDP)
-          </li>
-        </ul>
+      <div className="space-y-3">
+        {/* Personal account */}
+        <a
+          href={buildOAuthUrl(clientId, redirectUri, 'personal')}
+          className="w-full flex items-center gap-4 rounded-xl border border-border bg-surface-1 px-5 py-4 hover:border-[#0A66C2]/50 hover:bg-surface-2 transition-all"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0A66C2] text-white">
+            <User size={18} />
+          </span>
+          <div className="flex-1 text-left">
+            <p className="font-semibold text-foreground text-sm">Perfil Pessoal</p>
+            <p className="text-xs text-muted-foreground">Publique como pessoa no LinkedIn</p>
+          </div>
+          <ExternalLink size={14} className="text-muted-foreground shrink-0" />
+        </a>
+
+        {/* Organization page */}
+        {orgClientId && orgClientId !== 'placeholder' ? (
+          <a
+            href={buildOAuthUrl(orgClientId, redirectUri, 'org')}
+            className="w-full flex items-center gap-4 rounded-xl border border-[#0A66C2]/30 bg-[#0A66C2]/5 px-5 py-4 hover:border-[#0A66C2]/60 hover:bg-[#0A66C2]/10 transition-all"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0A66C2]/20 text-[#0A66C2]">
+              <Building2 size={18} />
+            </span>
+            <div className="flex-1 text-left">
+              <p className="font-semibold text-foreground text-sm">Walletz Corp (Página de Empresa)</p>
+              <p className="text-xs text-muted-foreground">Publique como a empresa no LinkedIn</p>
+            </div>
+            <ExternalLink size={14} className="text-muted-foreground shrink-0" />
+          </a>
+        ) : (
+          <div className="w-full flex items-center gap-4 rounded-xl border border-border bg-surface-1 px-5 py-4 opacity-50 cursor-not-allowed">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
+              <Building2 size={18} />
+            </span>
+            <div className="flex-1 text-left">
+              <p className="font-semibold text-foreground text-sm">Walletz Corp (Página de Empresa)</p>
+              <p className="text-xs text-muted-foreground">Aguardando aprovação do Community Management API</p>
+            </div>
+          </div>
+        )}
       </div>
 
-      <div className="flex gap-2">
-        <a
-          href={buildOAuthUrl(clientId, redirectUri)}
-          className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-[#0A66C2] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#004182] transition-colors"
-        >
-          <Linkedin size={16} />
-          Conectar com LinkedIn
-          <ExternalLink size={12} />
-        </a>
-        <button
-          onClick={onCancel}
-          className="rounded-lg border border-border px-4 py-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-        >
-          Cancelar
-        </button>
-      </div>
+      <button
+        onClick={onCancel}
+        className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors py-2"
+      >
+        Cancelar
+      </button>
 
       <p className="text-xs text-muted-foreground">
-        Tokens são armazenados com criptografia AES-256 e nunca expostos. Acesso revogável a qualquer momento nas configurações do LinkedIn.
+        Tokens são armazenados com criptografia AES-256 e nunca expostos.
       </p>
     </div>
   );

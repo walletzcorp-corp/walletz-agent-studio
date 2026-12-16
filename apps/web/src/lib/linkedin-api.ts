@@ -77,9 +77,9 @@ export const linkedinApi = {
   disconnectAccount: (tenantId: string, accountId: string) =>
     api.delete(`/tenants/${tenantId}/linkedin/accounts/${accountId}`),
 
-  oauthCallback: (code: string, redirectUri: string) =>
+  oauthCallback: (code: string, redirectUri: string, appType?: string) =>
     api.get<LinkedinOAuthResult>('/oauth/linkedin/callback', {
-      params: { code, redirect_uri: redirectUri },
+      params: { code, redirect_uri: redirectUri, ...(appType && { app_type: appType }) },
     }),
 
   createPost: (tenantId: string, accountId: string, text: string, visibility?: 'PUBLIC' | 'CONNECTIONS') =>

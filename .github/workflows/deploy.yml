@@ -62,6 +62,8 @@ jobs:
             MICROSOFT_OAUTH_REDIRECT_URI=https://walletzcorp.com/agent-studio/api/v1/tenants/callback/microsoft
             LINKEDIN_CLIENT_ID=${{ secrets.LINKEDIN_CLIENT_ID }}
             LINKEDIN_CLIENT_SECRET=${{ secrets.LINKEDIN_CLIENT_SECRET }}
+            LINKEDIN_ORG_CLIENT_ID=${{ secrets.LINKEDIN_ORG_CLIENT_ID }}
+            LINKEDIN_ORG_CLIENT_SECRET=${{ secrets.LINKEDIN_ORG_CLIENT_SECRET }}
       - name: Web
         uses: docker/build-push-action@v7
         with:
@@ -78,6 +80,7 @@ jobs:
             NEXT_PUBLIC_META_APP_ID=${{ vars.NEXT_PUBLIC_META_APP_ID }}
             NEXT_PUBLIC_META_CONFIG_ID=${{ vars.NEXT_PUBLIC_META_CONFIG_ID }}
             NEXT_PUBLIC_LINKEDIN_CLIENT_ID=${{ secrets.LINKEDIN_CLIENT_ID }}
+            NEXT_PUBLIC_LINKEDIN_ORG_CLIENT_ID=${{ secrets.LINKEDIN_ORG_CLIENT_ID }}
       - name: Resumo
         run: |
           echo "### Imagens publicadas: \`${{ steps.meta.outputs.tag }}\`" >> "$GITHUB_STEP_SUMMARY"

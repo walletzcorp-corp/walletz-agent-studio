@@ -25,16 +25,35 @@ export default function LinkedinCallbackPage() {
   const [agentId, setAgentId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const exchangeCode = useCallback(async (code: string) => {
+  const exchangeCode = useCallback(async (code: string, appType: string) => {
     try {
-      const res = await linkedinApi.oauthCallback(code, callbackRedirectUri());
-      setOauthResult(res.data);
-      setStep('pick_account');
+      const res = await linkedinApi.oauthCallback(code, callbackRedirectUri(), appType);
+      if (appType === 'org' && res.data.organizations.length > 0) {
+        // Auto-connect the org without showing selection screen
+        setOauthResult(res.data);
+        setStep('connecting');
+        const org = res.data.organizations[0]!;
+        await linkedinApi.connectAccount(tenantId, {
+          accountType: 'organization',
+          accountId: org.id,
+          accountName: org.name ?? 'Walletz Corp',
+          accessToken: org.accessToken,
+          ...(org.vanityName !== undefined && { vanityName: org.vanityName }),
+          ...(org.refreshToken !== undefined && { refreshToken: org.refreshToken }),
+          ...(org.expiresAt !== undefined && { expiresAt: org.expiresAt }),
+          ...(org.refreshExpiresAt !== undefined && { refreshExpiresAt: org.refreshExpiresAt }),
+        });
+        setStep('success');
+        setTimeout(() => router.replace(`${BASE_PATH}/canais/linkedin`), 2000);
+      } else {
+        setOauthResult(res.data);
+        setStep('pick_account');
+      }
     } catch (e) {
       setStep('error');
       setError(apiErrorMessage(e));
     }
-  }, []);
+  }, [tenantId, router]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -63,7 +82,14 @@ export default function LinkedinCallbackPage() {
       return;
     }
 
-    void exchangeCode(code);
+    // Decode app_type from state (encoded as btoa JSON {nonce, type})
+    let appType = 'personal';
+    const rawState = params.get('state');
+    if (rawState) {
+      try { appType = (JSON.parse(atob(rawState)) as { type?: string }).type ?? 'personal'; } catch { /* legacy plain state */ }
+    }
+
+    void exchangeCode(code, appType);
   }, [authLoading, exchangeCode, router]);
 
   useEffect(() => {
