@@ -1,0 +1,4 @@
+
+> @walletz/web@0.1.0 typecheck C:\Users\emman\Desktop\walletz-med\apps\web
+> tsc --noEmit
+

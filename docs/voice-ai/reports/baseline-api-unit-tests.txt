@@ -1,0 +1,47 @@
+PASS src/modules/whatsapp/__tests__/meta-errors.spec.ts (38.057 s)
+PASS src/modules/lab/__tests__/conversation-turns.spec.ts (38.143 s)
+PASS src/shared/plans/__tests__/plan-limits.spec.ts (67.254 s)
+[31m[Nest] 38652  - [39m18/12/2026, 17:12:58 [31m  ERROR[39m [38;5;3m[RbacGuard] [39m[31mRota de organização sem @Roles:  [39m
+PASS src/shared/rbac/__tests__/rbac.guard.spec.ts (31.837 s)
+PASS src/modules/ai-providers/__tests__/ai-providers.service.spec.ts (32.22 s)
+PASS src/modules/calendars/__tests__/oauth-state.spec.ts (72.695 s)
+PASS src/modules/calendars/__tests__/calendar-providers.spec.ts (72.786 s)
+PASS src/modules/lab/__tests__/lab-scheduling.spec.ts (73.736 s)
+PASS src/shared/llm-usage/__tests__/llm-usage.service.spec.ts
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:04 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-QSpjbX[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:04 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-pZD6mp[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:04 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-kAsEfr[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-zaVnLl[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-S6joaA[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-U3fN8v[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-oYVWuC[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-8uW1qv[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-IXE8yB[39m
+PASS src/modules/knowledge/__tests__/knowledge-files.spec.ts
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-JWWzyo[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-YLEBX7[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-mKWYhG[39m
+[32m[Nest] 39128  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[StorageService] [39m[32mStorage local em C:\Users\emman\AppData\Local\Temp\walletz-storage-iVYjSX[39m
+[32m[Nest] 12124  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[WhatsappService] [39m[32mWhatsApp inbound enfileirado: wa-fb4d2ff643c93e038[39m
+[32m[Nest] 12124  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[WhatsappService] [39m[32mWhatsApp inbound enfileirado: wa-fb4d2ff643c93e038[39m
+[33m[Nest] 12124  - [39m18/12/2026, 17:13:05 [33m   WARN[39m [38;5;3m[WhatsappService] [39m[33mWebhook signature mismatch — request rejected[39m
+[31m[Nest] 12124  - [39m18/12/2026, 17:13:05 [31m  ERROR[39m [38;5;3m[WhatsappInboundProcessor] [39m[31mFalha job WhatsApp=wa-01 tentativa=1: LLM indisponível[39m
+[31m[Nest] 12124  - [39m18/12/2026, 17:13:05 [31m  ERROR[39m [38;5;3m[WhatsappInboundProcessor] [39m[31mFalha job WhatsApp=wa-02 tentativa=1: Meta fora do ar[39m
+[31m[Nest] 12124  - [39m18/12/2026, 17:13:05 [31m  ERROR[39m [38;5;3m[WhatsappInboundProcessor] [39m[31mFalha job WhatsApp=wa-02 tentativa=2: Meta fora do ar[39m
+[31m[Nest] 12124  - [39m18/12/2026, 17:13:05 [31m  ERROR[39m [38;5;3m[WhatsappInboundProcessor] [39m[31mFalha job WhatsApp=wa-02 tentativa=3: Meta fora do ar[39m
+PASS src/modules/whatsapp/__tests__/whatsapp-webhook-queue.spec.ts (9.698 s)
+[32m[Nest] 12124  - [39m18/12/2026, 17:13:05 [32m    LOG[39m [38;5;3m[WhatsappInboundProcessor] [39m[32mConcluído job WhatsApp=wa-01 tentativa=1[39m
+PASS src/modules/webhooks/__tests__/webhooks.spec.ts (6.871 s)
+PASS src/shared/validation/__tests__/tax-id.spec.ts
+PASS src/modules/ai-providers/__tests__/llm-adapters.spec.ts
+PASS src/modules/admin/__tests__/create-customer.dto.spec.ts (7.573 s)
+PASS src/modules/auth/__tests__/register-closed.spec.ts (5.613 s)
+PASS src/modules/admin/__tests__/platform-admin.guard.spec.ts
+PASS src/shared/docs/__tests__/swagger.spec.ts
+PASS src/shared/rbac/__tests__/route-roles.spec.ts (98.184 s)
+A worker process has failed to exit gracefully and has been force exited. This is likely caused by tests leaking due to improper teardown. Try running with --detectOpenHandles to find leaks. Active timers can also cause this, ensure that .unref() was called on them.
+
+Test Suites: 19 passed, 19 total
+Tests:       184 passed, 184 total
+Snapshots:   0 total
+Time:        100.459 s, estimated 119 s

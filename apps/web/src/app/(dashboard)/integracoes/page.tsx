@@ -6,7 +6,7 @@ import {
   Clock, Loader2, ChevronRight, ExternalLink,
   Brain, Globe, Mail, Webhook,
   CreditCard, Users, ShieldCheck,
-  Activity, Plus, Monitor, Puzzle,
+  Activity, Plus, Monitor, Puzzle, Phone,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '../../../hooks/use-auth';
@@ -20,10 +20,11 @@ import {
 } from '../../../lib/studio-api';
 import { whatsappApi, type WhatsappAccount } from '../../../lib/whatsapp-api';
 import { metaSocialApi, type MetaSocialAccount } from '../../../lib/meta-social-api';
+import { voiceApi, VOICE_STATUS_LABELS, type VoiceConnection, type VoiceConnectionStatus } from '../../../lib/voice-api';
 
 /* ── Types ── */
 type IntegrationStatus = 'connected' | 'disconnected' | 'error' | 'warning' | 'pending' | 'reauth' | 'coming_soon' | 'not_in_plan';
-type IntegrationCategory = 'all' | 'messaging' | 'ai' | 'calendar' | 'meta' | 'social' | 'crm' | 'automation' | 'payments' | 'developer' | 'devices';
+type IntegrationCategory = 'all' | 'messaging' | 'ai' | 'calendar' | 'meta' | 'social' | 'crm' | 'automation' | 'payments' | 'developer' | 'devices' | 'telephony';
 
 interface Integration {
   id: string;
@@ -47,6 +48,7 @@ const CATEGORIES: { id: IntegrationCategory; label: string }[] = [
   { id: 'all',         label: 'Todas' },
   { id: 'devices',     label: 'Dispositivos' },
   { id: 'messaging',   label: 'Mensageria' },
+  { id: 'telephony',   label: 'Telefonia' },
   { id: 'ai',          label: 'IA' },
   { id: 'calendar',    label: 'Agendas' },
   { id: 'meta',        label: 'Meta' },
@@ -115,7 +117,16 @@ interface StudioData {
   facebook: MetaSocialAccount[];
   widgets: number;
   webhooks: number;
+  voice: VoiceConnection | null;
 }
+
+const VOICE_CARD_STATUS: Record<VoiceConnectionStatus, IntegrationStatus> = {
+  connected: 'connected',
+  invalid_credential: 'error',
+  insufficient_permission: 'error',
+  unavailable: 'warning',
+  limit_reached: 'warning',
+};
 
 /** Recurso fora do plano aparece como "Fora do plano" (o servidor também bloqueia). */
 function gate(data: StudioData, feature: PlanFeatureKey, status: IntegrationStatus): IntegrationStatus {
@@ -192,6 +203,18 @@ function buildIntegrations(
       iconBg: 'bg-[#25D366]/10 text-[#25D366]',
       href: '/canais/whatsapp',
       meta: wa?.phoneNumber ? { email: wa.phoneNumber } : undefined,
+    },
+    {
+      id: 'vapi',
+      name: 'Vapi',
+      description: 'Conecte seus agentes a chamadas telefônicas, atendimentos por voz e agendamentos automáticos.',
+      category: ['telephony'],
+      status: gate(data, 'voice', data.voice ? VOICE_CARD_STATUS[data.voice.status] : 'disconnected'),
+      provider: 'Vapi · conta e consumo do próprio cliente',
+      icon: <Phone className="h-6 w-6" />,
+      iconBg: 'bg-primary/10 text-primary',
+      href: '/canais/voice',
+      meta: data.voice ? { email: `${VOICE_STATUS_LABELS[data.voice.status]} · chave ${data.voice.keyMask}` } : undefined,
     },
     {
       id: 'webchat',
@@ -395,7 +418,7 @@ export default function IntegracoesPage() {
   const [category, setCategory] = useState<IntegrationCategory>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'connected' | 'disconnected' | 'error'>('all');
 
-  const [studio, setStudio] = useState<StudioData>({ plan: null, ai: [], whatsapp: [], instagram: [], facebook: [], widgets: 0, webhooks: 0 });
+  const [studio, setStudio] = useState<StudioData>({ plan: null, ai: [], whatsapp: [], instagram: [], facebook: [], widgets: 0, webhooks: 0, voice: null });
 
   useEffect(() => {
     if (!tenantId) return;
@@ -408,8 +431,9 @@ export default function IntegracoesPage() {
       safe(webhooksApi.list(tenantId), [] as unknown[]),
       metaSocialApi.listInstagram(tenantId).then((r: { data: MetaSocialAccount[] }) => r.data).catch(() => [] as MetaSocialAccount[]),
       metaSocialApi.listFacebook(tenantId).then((r: { data: MetaSocialAccount[] }) => r.data).catch(() => [] as MetaSocialAccount[]),
-    ]).then(([plan, ai, whatsapp, widgets, webhooks, instagram, facebook]) =>
-      setStudio({ plan, ai, whatsapp, instagram: instagram as MetaSocialAccount[], facebook: facebook as MetaSocialAccount[], widgets: (widgets as unknown[]).length, webhooks: (webhooks as unknown[]).length }),
+      safe(voiceApi.getConnection(tenantId), { connection: null as VoiceConnection | null }),
+    ]).then(([plan, ai, whatsapp, widgets, webhooks, instagram, facebook, voice]) =>
+      setStudio({ plan, ai, whatsapp, instagram: instagram as MetaSocialAccount[], facebook: facebook as MetaSocialAccount[], widgets: (widgets as unknown[]).length, webhooks: (webhooks as unknown[]).length, voice: voice.connection }),
     );
   }, [tenantId]);
 

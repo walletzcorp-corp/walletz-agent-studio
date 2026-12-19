@@ -1,0 +1,143 @@
+
+> @walletz/web@0.1.0 build C:\Users\emman\Desktop\walletz-med\apps\web
+> next build
+
+  ▲ Next.js 15.0.0
+  - Environments: .env.local
+
+   Creating an optimized production build ...
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-darwin-x64 isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-x64-musl isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-win32-arm64-msvc isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-x64-gnu isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-arm64-musl isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-darwin-arm64 isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-arm64-gnu isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-win32-arm64-msvc isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-arm64-musl isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-x64-gnu isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-x64-musl isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-darwin-arm64 isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-arm64-gnu isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-darwin-x64 isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-x64-musl isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-win32-arm64-msvc isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-x64-gnu isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-darwin-x64 isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-arm64-musl isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-linux-arm64-gnu isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Managed item C:\pnpmvs\watergo\node_modules\@next\swc-darwin-arm64 isn't a directory or doesn't contain a package.json (see snapshot.managedPaths option)
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+
+ ⚠ The Next.js plugin was not detected in your ESLint configuration. See https://nextjs.org/docs/basic-features/eslint#migrating-existing-config
+   Collecting page data ...
+   Generating static pages (0/57) ...
+   Generating static pages (14/57) 
+   Generating static pages (28/57) 
+   Generating static pages (42/57) 
+ ✓ Generating static pages (57/57)
+   Finalizing page optimization ...
+   Collecting build traces ...
+ ⚠ Failed to copy traced files for C:\Users\emman\Desktop\walletz-med\apps\web\.next\server\pages\_app.js Error: EPERM: operation not permitted, symlink 'C:\pnpmvs\watergo\react@19.3.0\node_modules\react' -> 'C:\Users\emman\Desktop\walletz-med\apps\web\.next\standalone\apps\web\node_modules\react'
+    at async Object.symlink (node:internal/fs/promises:1059:10)
+    at async C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\utils.js:1401:25
+    at async Promise.all (index 1)
+    at async handleTraceFiles (C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\utils.js:1389:9)
+    at async copyTracedFiles (C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\utils.js:1450:9)
+    at async C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\index.js:240:9
+    at async Span.traceAsyncFn (C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\trace\trace.js:157:20)
+    at async writeStandaloneDirectory (C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\index.js:239:5)
+    at async C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\index.js:2378:17
+    at async Span.traceAsyncFn (C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\trace\trace.js:157:20) {
+  errno: -4048,
+  code: 'EPERM',
+  syscall: 'symlink',
+  path: 'C:\\pnpmvs\\watergo\\react@19.3.0\\node_modules\\react',
+  dest: 'C:\\Users\\emman\\Desktop\\walletz-med\\apps\\web\\.next\\standalone\\apps\\web\\node_modules\\react'
+}
+ ⚠ Failed to copy traced files for C:\Users\emman\Desktop\walletz-med\apps\web\.next\server\pages\_error.js Error: EPERM: operation not permitted, symlink 'C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next' -> 'C:\Users\emman\Desktop\walletz-med\apps\web\.next\standalone\apps\web\node_modules\next'
+    at async Object.symlink (node:internal/fs/promises:1059:10)
+    at async C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\utils.js:1401:25
+    at async Promise.all (index 0)
+    at async handleTraceFiles (C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\utils.js:1389:9)
+    at async copyTracedFiles (C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\utils.js:1450:9)
+    at async C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\index.js:240:9
+    at async Span.traceAsyncFn (C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\trace\trace.js:157:20)
+    at async writeStandaloneDirectory (C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\index.js:239:5)
+    at async C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\build\index.js:2378:17
+    at async Span.traceAsyncFn (C:\pnpmvs\watergo\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\node_modules\next\dist\trace\trace.js:157:20) {
+  errno: -4048,
+  code: 'EPERM',
+  syscall: 'symlink',
+  path: 'C:\\pnpmvs\\watergo\\next@15.0.0_@opentelemetry+api@1.9.1_@playwright+test@1.48.1_react-dom@19.3.0_react@19.3.0__react@19.3.0\\node_modules\\next',
+  dest: 'C:\\Users\\emman\\Desktop\\walletz-med\\apps\\web\\.next\\standalone\\apps\\web\\node_modules\\next'
+}
+
+Route (app)                              Size     First Load JS
+┌ ○ /_not-found                          904 B           100 kB
+├ ○ /admin                               3.2 kB          148 kB
+├ ○ /admin/agentes                       1.32 kB         146 kB
+├ ○ /admin/atividade                     1.03 kB         146 kB
+├ ○ /admin/clientes                      4.8 kB          150 kB
+├ ƒ /admin/clientes/[id]                 5.05 kB         150 kB
+├ ○ /admin/ia                            2.7 kB          148 kB
+├ ○ /admin/usuarios                      3.52 kB         148 kB
+├ ○ /agendas                             9.69 kB         129 kB
+├ ○ /agentes                             4.05 kB         146 kB
+├ ƒ /agentes/[agentId]                   7.77 kB         171 kB
+├ ○ /agentes/marketplace                 3.82 kB         127 kB
+├ ○ /agentes/novo                        6.34 kB         158 kB
+├ ○ /ajuda                               6.06 kB         106 kB
+├ ○ /auth/forgot-password                2.24 kB         163 kB
+├ ○ /auth/login                          3.38 kB         164 kB
+├ ○ /auth/organizacao                    3.49 kB         164 kB
+├ ○ /auth/register                       1.5 kB          120 kB
+├ ○ /billing                             6.68 kB         126 kB
+├ ○ /cadastro                            7.95 kB         147 kB
+├ ○ /campanhas                           5.9 kB          135 kB
+├ ○ /canais/facebook                     4.49 kB         138 kB
+├ ○ /canais/instagram                    3.78 kB         137 kB
+├ ○ /canais/instagram/callback           2.7 kB          126 kB
+├ ○ /canais/linkedin                     4.09 kB         138 kB
+├ ○ /canais/linkedin/callback            2.26 kB         126 kB
+├ ○ /canais/voice                        6.79 kB         145 kB
+├ ○ /canais/webchat                      4 kB            147 kB
+├ ○ /canais/whatsapp                     10.1 kB         154 kB
+├ ○ /canais/whatsapp/embedded            11.9 kB         151 kB
+├ ○ /configuracoes                       14 kB           153 kB
+├ ○ /configuracoes/dispositivos          3.67 kB         146 kB
+├ ○ /configuracoes/ia                    9.44 kB         148 kB
+├ ○ /conhecimento                        7.55 kB         150 kB
+├ ○ /contatos                            2.94 kB         136 kB
+├ ○ /conversas                           4.51 kB         137 kB
+├ ○ /custos                              6.03 kB         135 kB
+├ ○ /dashboard                           1.77 kB         146 kB
+├ ○ /docs                                184 B           109 kB
+├ ○ /docs/webchat                        150 B          99.6 kB
+├ ○ /docs/webhooks                       150 B          99.6 kB
+├ ○ /docs/whatsapp                       150 B          99.6 kB
+├ ○ /ensinar                             6.71 kB         136 kB
+├ ○ /forgot-password                     2.24 kB         163 kB
+├ ○ /integracoes                         11.2 kB         144 kB
+├ ○ /integracoes/meu-computador          3.75 kB         146 kB
+├ ○ /integracoes/webhooks                3.61 kB         147 kB
+├ ○ /laboratorio                         7.06 kB         137 kB
+├ ○ /login                               3.15 kB         164 kB
+├ ○ /manifest.webmanifest                0 B                0 B
+├ ○ /meta                                5.83 kB         114 kB
+├ ○ /meta/templates                      7.59 kB         116 kB
+├ ○ /onboarding                          5.18 kB         124 kB
+├ ○ /privacidade                         184 B           109 kB
+├ ○ /register                            2.76 kB         163 kB
+├ ○ /resultados                          5.28 kB         105 kB
+└ ○ /termos                              184 B           109 kB
++ First Load JS shared by all            99.5 kB
+  ├ chunks/45b5461b-9cb84c8dfbfce998.js  52.6 kB
+  ├ chunks/8455-81540546ddf60a6d.js      44.9 kB
+  └ other shared chunks (total)          1.96 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

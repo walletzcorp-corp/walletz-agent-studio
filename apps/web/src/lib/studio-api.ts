@@ -43,7 +43,8 @@ export type PlanFeatureKey =
   | 'crmConnectors'
   | 'whiteLabel'
   | 'campaigns'
-  | 'pcConnector';
+  | 'pcConnector'
+  | 'voice';
 
 export interface PlanDefinition {
   slug: PlanSlug;
@@ -89,6 +90,7 @@ export const FEATURE_LABELS: Record<PlanFeatureKey, string> = {
   whiteLabel: 'White Label e subcontas',
   campaigns: 'Campanhas em massa',
   pcConnector: 'Conector de computador',
+  voice: 'Atendimento por voz (Voice AI)',
 };
 
 export const SUPPORT_LABELS: Record<PlanDefinition['support'], string> = {

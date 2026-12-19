@@ -67,7 +67,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="flex h-screen bg-background overflow-hidden">
       {/* Sidebar */}
       <div className="flex flex-col shrink-0">
-        <Sidebar tenantName={tenantName ?? undefined} />
+        <Sidebar tenantName={tenantName ?? undefined} tenantId={tenantId ?? undefined} />
         <div className="border-r border-t border-border px-2 py-2" style={{ background: 'hsl(var(--surface-1))' }}>
           <UserMenu email={email} isPlatformAdmin={isPlatformAdmin} />
         </div>

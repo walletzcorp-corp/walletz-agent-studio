@@ -8,8 +8,10 @@ import {
   Users, Megaphone, Calendar, BarChart3, Settings,
   Smartphone, GraduationCap, Puzzle, DollarSign,
   CreditCard, Brain, ChevronRight, Sparkles, HelpCircle, Globe,
-  Instagram, Facebook, Linkedin,
+  Instagram, Facebook, Linkedin, Phone,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { plansApi } from '../lib/studio-api';
 import { WalletzMark } from './walletz-logo';
 
 interface NavItem {
@@ -80,10 +82,32 @@ const FOOTER_ITEMS: NavItem[] = [
 
 interface SidebarProps {
   tenantName?: string | undefined;
+  tenantId?: string | undefined;
 }
 
-export function Sidebar({ tenantName }: SidebarProps) {
+const VOICE_ITEM: NavItem = { href: '/canais/voice', label: 'Voice AI', icon: Phone };
+
+/** Voice AI só entra no menu de quem tem o módulo liberado (o servidor também bloqueia). */
+function useVoiceEnabled(tenantId: string | undefined): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    setEnabled(false);
+    if (!tenantId) return;
+    let current = true;
+    plansApi.summary(tenantId)
+      .then((r) => { if (current) setEnabled(r.data.enabledFeatures.voice === true); })
+      .catch(() => {});
+    return () => { current = false; };
+  }, [tenantId]);
+  return enabled;
+}
+
+export function Sidebar({ tenantName, tenantId }: SidebarProps) {
   const pathname = usePathname();
+  const voiceEnabled = useVoiceEnabled(tenantId);
+  const sections = voiceEnabled
+    ? NAV_SECTIONS.map((s) => (s.label === 'Canais' ? { ...s, items: [s.items[0]!, VOICE_ITEM, ...s.items.slice(1)] } : s))
+    : NAV_SECTIONS;
 
   function isActive(item: NavItem) {
     if (item.exact) {
@@ -124,7 +148,7 @@ export function Sidebar({ tenantName }: SidebarProps) {
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-3 px-2" style={{ scrollbarWidth: 'none' }}>
         <div className="space-y-4">
-          {NAV_SECTIONS.map((section, si) => (
+          {sections.map((section, si) => (
             <div key={si}>
               {section.label && (
                 <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50">
