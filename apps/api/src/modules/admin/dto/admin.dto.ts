@@ -259,6 +259,7 @@ export const OVERRIDABLE_FEATURES = [
   'whiteLabel',
   'campaigns',
   'pcConnector',
+  'voice',
 ] as const;
 
 export class SetFeatureOverrideDto {

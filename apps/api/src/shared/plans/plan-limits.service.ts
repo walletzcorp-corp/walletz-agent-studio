@@ -49,6 +49,7 @@ export const FEATURE_LABELS: Record<keyof PlanFeatures, string> = {
   whiteLabel: 'White Label',
   campaigns: 'Campanhas em massa',
   pcConnector: 'Conector de computador (PC Connector)',
+  voice: 'Atendimento por voz (Voice AI)',
 };
 
 const label = (resource: PlanResource, n: number) =>

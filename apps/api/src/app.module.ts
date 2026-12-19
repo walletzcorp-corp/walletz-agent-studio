@@ -27,6 +27,7 @@ import { LlmUsageModule } from './shared/llm-usage/llm-usage.module';
 import { PlansModule } from './shared/plans/plans.module';
 import { AiProvidersModule } from './modules/ai-providers/ai-providers.module';
 import { WebchatModule } from './modules/webchat/webchat.module';
+import { VoiceModule } from './modules/voice/voice.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { MetaSocialModule } from './modules/meta-social/meta-social.module';
 import { LinkedinModule } from './modules/linkedin/linkedin.module';
@@ -114,6 +115,7 @@ import { anthropicConfig } from './config/anthropic.config';
     AdminModule,
     AiProvidersModule,
     WebchatModule,
+    VoiceModule,
     WebhooksModule,
   ],
 })

@@ -16,3 +16,4 @@ export * from './vertical-templates';
 export * from './lab';
 export * from './meta-social';
 export * from './linkedin';
+export * from './voice';

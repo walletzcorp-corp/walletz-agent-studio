@@ -52,6 +52,8 @@ export interface PlanFeatures {
   campaigns: FeatureAvailability;
   /** Conector de computador local (PC Connector). Fora da proposta v4.2: bloqueado até homologar. */
   pcConnector: FeatureAvailability;
+  /** Voice AI (telefonia). Desligado em todos os planos; liberado por cliente em tenants.feature_flags. */
+  voice: FeatureAvailability;
 }
 
 export type SupportTier = 'basico' | 'prioritario' | 'empresarial' | 'parceiro';
@@ -103,6 +105,7 @@ export const PLAN_CATALOG: Record<PlanSlug, PlanDefinition> = {
       whiteLabel: 'not_included',
       campaigns: 'not_included',
       pcConnector: 'in_development',
+      voice: 'not_included',
     },
     support: 'basico',
     supportTargetsHours: { p1: 8, p2: 24, p3: 48 },
@@ -136,6 +139,7 @@ export const PLAN_CATALOG: Record<PlanSlug, PlanDefinition> = {
       whiteLabel: 'not_included',
       campaigns: 'not_included',
       pcConnector: 'in_development',
+      voice: 'not_included',
     },
     support: 'prioritario',
     supportTargetsHours: { p1: 4, p2: 16, p3: 16 },
@@ -169,6 +173,7 @@ export const PLAN_CATALOG: Record<PlanSlug, PlanDefinition> = {
       whiteLabel: 'not_included',
       campaigns: 'not_included',
       pcConnector: 'in_development',
+      voice: 'not_included',
     },
     support: 'empresarial',
     supportTargetsHours: { p1: 2, p2: 8, p3: 8 },
@@ -204,6 +209,7 @@ export const PLAN_CATALOG: Record<PlanSlug, PlanDefinition> = {
       whiteLabel: 'in_development',
       campaigns: 'not_included',
       pcConnector: 'in_development',
+      voice: 'not_included',
     },
     support: 'parceiro',
     supportTargetsHours: { p1: 1, p2: 4, p3: 4 },
